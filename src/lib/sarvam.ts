@@ -452,32 +452,31 @@ export async function extractRepairFromTranscript(params: {
   error?: string;
 }> {
   const systemPrompt = [
-    "You extract structured workshop repair notes from a technician's spoken transcript (Tamil, Hindi, English, or code-mixed Tanglish/Hinglish).",
-    "Return ONLY a single valid JSON object with EXACTLY these keys:",
-    "{",
-    '  "machine": string | null,',
-    '  "symptom": string | null,',
-    '  "cause": string | null,',
-    '  "fix": string | null,',
-    '  "parts": string[],',
-    '  "downtime_minutes": number | null,',
-    '  "language": string | null,',
-    '  "transcript": string',
-    "}",
+    "You extract structured workshop repair notes into JSON.",
+    "Output ONLY a single JSON object with EXACTLY these keys:",
+    "- machine (string | null)",
+    "- symptom (string | null)",
+    "- cause (string | null)",
+    "- fix (string | null)",
+    "- parts (array of strings, [] if none mentioned)",
+    "- downtime_minutes (integer | null — convert hours to minutes only if stated)",
+    "- language (string | null)",
     "STRICT RULES:",
-    "- Use null for ANY field not clearly mentioned in the transcript. NEVER invent, guess, or add extra repair steps.",
-    "- If no parts are mentioned, return parts: [].",
-    "- Preserve the original transcript language inside symptom/cause/fix/parts (or clear short phrases as spoken).",
-    "- downtime_minutes must be an integer number of minutes (convert hours to minutes if explicitly stated), else null.",
-    "- Keep transcript exactly equal to the provided transcript.",
+    "- Use null for ANY field not explicitly spoken in the transcript. NEVER invent, guess, or add extra repair steps.",
+    "- Preserve the original spoken language inside symptom/cause/fix/parts.",
     `- Known workshop machines: ${params.machineNames.join(", ") || "none"}.`,
   ].join("\n");
 
-  const baseUser = JSON.stringify({
-    selected_machine_hint: params.selectedMachineName || null,
-    detected_language: params.language,
-    transcript: params.transcript,
-  });
+  // NOTE (Beta finding): Passing structured prose rather than JSON.stringify()
+  // avoids sarvam-105b echoing the input JSON when response_format=json_object.
+  const baseUser = [
+    `Selected machine hint: ${params.selectedMachineName || "none"}`,
+    `Spoken language: ${params.language}`,
+    `Transcript:`,
+    params.transcript,
+    ``,
+    `Extract the repair fields as JSON now.`,
+  ].join("\n");
 
   let lastError = "";
   let lastRequestId: string | null = null;
@@ -573,34 +572,36 @@ export async function matchApprovedRepairs(params: {
   const allowedIds = new Set(params.candidates.map((c) => c.record_code));
 
   const systemPrompt = [
-    "You are Aasaan's strict workshop fault matcher.",
-    "Your job is ONLY to match a worker's fault description against the provided APPROVED past repair records for the SAME machine.",
-    "The query and records may be in different Indian languages (e.g., Hindi query matching a Tamil record).",
-    "Return ONLY valid JSON with EXACTLY this shape:",
-    '{ "matches": [{ "record_id": string, "confidence": "high" | "medium" | "low", "reason": string }], "uncertain": boolean }',
+    "You match a factory worker's fault report against APPROVED past repairs for the same machine.",
+    "The worker query and the repair records may be in different Indian languages (Tamil, Hindi, English, or code-mixed Tanglish/Hinglish).",
+    "Return ONLY a single JSON object with keys:",
+    '- "query_english": short English translation of the worker fault query',
+    '- "matches": array (max 3, ordered best first) of { "record_id": string, "confidence": "high" | "medium" | "low", "reason": string }',
+    '- "uncertain": boolean (true ONLY if NO candidate genuinely describes a similar symptom/fault)',
     "STRICT SAFETY RULES:",
-    "- NEVER invent repair steps or advice. You are ONLY selecting record_ids from the provided list.",
-    "- Return AT MOST 3 matches, ordered best first.",
-    "- Every record_id MUST exactly match a record_code from the provided candidates.",
-    "- If NO candidate genuinely describes the same or very similar fault, return { \"matches\": [], \"uncertain\": true }.",
-    "- Only mark confidence \"high\" or \"medium\" if symptom/fault truly overlaps. Do NOT guess on unrelated issues.",
+    "- First translate the worker query in query_english so you compare meanings accurately across languages.",
+    "- NEVER invent repair steps or advice. Only pick record_ids from the provided list.",
+    "- Only mark confidence high or medium when the symptom/fault genuinely overlaps.",
+    "- If NO candidate genuinely describes the same or very similar fault, return matches: [] and uncertain: true.",
     "- Keep reason concise (max 15 words, in English).",
   ].join("\n");
 
-  const userPayload = JSON.stringify({
-    machine: params.machineName,
-    query_language: params.queryLanguage,
-    worker_fault_query: params.query,
-    approved_repairs: params.candidates.map((c) => ({
-      record_code: c.record_code,
-      language: c.language,
-      symptom: c.symptom,
-      cause: c.cause,
-      fix: c.fix,
-      parts: c.parts,
-      transcript: c.transcript.slice(0, 400),
-    })),
+  // NOTE (Beta finding): Structured prose + query_english scratchpad gives
+  // accurate cross-lingual (hi-IN -> ta-IN) matching on sarvam-105b with 0 reasoning tokens.
+  const candidateLines = params.candidates.map((c) => {
+    const parts = c.parts.length > 0 ? c.parts.join(", ") : "none";
+    return `- Record ${c.record_code} (${c.language}): Symptom: ${c.symptom || "n/a"} | Cause: ${c.cause || "n/a"} | Fix: ${c.fix || "n/a"} | Parts: ${parts}`;
   });
+
+  const userPayload = [
+    `Machine: ${params.machineName}`,
+    `Worker fault query (${params.queryLanguage}): ${params.query}`,
+    ``,
+    `Approved repairs:`,
+    ...candidateLines,
+    ``,
+    `Evaluate each approved repair and return JSON.`,
+  ].join("\n");
 
   const { content: raw, requestId } = await sarvamChatJson({
     system: systemPrompt,

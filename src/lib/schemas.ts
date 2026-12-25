@@ -53,6 +53,7 @@ export const SaveRepairSchema = z.object({
 });
 
 export const MatchOutputSchema = z.object({
+  query_english: z.string().trim().optional(),
   matches: z
     .array(
       z.object({
