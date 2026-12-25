@@ -134,9 +134,26 @@ export default function LoginPage() {
           Sign In
         </button>
 
-        <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] font-semibold text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-          Strict workshop isolation enforced on every server request.
+        <div className="flex items-center justify-center gap-3 pt-1 text-[11px] font-semibold text-slate-500">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            Strict workshop isolation
+          </span>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem("aasaan_splash_v2_seen");
+              } catch {
+                // ignore
+              }
+              window.location.reload();
+            }}
+            className="font-bold text-[#f5820d] hover:underline"
+          >
+            Replay Intro
+          </button>
         </div>
       </form>
 
