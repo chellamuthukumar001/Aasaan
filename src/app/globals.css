@@ -15,22 +15,45 @@
 }
 
 body {
-  background-color: var(--bg);
+  background-color: #faf7f2;
   background-image:
-    radial-gradient(circle at 12% -5%, rgba(245, 130, 13, 0.09), transparent 36%),
-    radial-gradient(circle at 90% 0%, rgba(20, 24, 69, 0.08), transparent 38%);
+    linear-gradient(
+      to bottom,
+      rgba(250, 247, 242, 0.28) 0%,
+      rgba(250, 247, 242, 0.16) 55%,
+      rgba(250, 247, 242, 0.22) 100%
+    ),
+    url("/app-bg.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
   background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-inter), "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
+@media (max-width: 768px) {
+  body {
+    background-image:
+      linear-gradient(
+        to bottom,
+        rgba(250, 247, 242, 0.72) 0%,
+        rgba(250, 247, 242, 0.58) 55%,
+        rgba(250, 247, 242, 0.68) 100%
+      ),
+      url("/app-bg.jpg");
+  }
+}
+
 .card-elevated {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(20, 24, 69, 0.08);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(20, 24, 69, 0.1);
   box-shadow:
-    0 1px 2px rgba(16, 19, 42, 0.04),
-    0 10px 28px -12px rgba(16, 19, 42, 0.12);
+    0 1px 2px rgba(16, 19, 42, 0.05),
+    0 12px 32px -12px rgba(16, 19, 42, 0.16);
 }
 
 .hero-brand {
