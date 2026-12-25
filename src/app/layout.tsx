@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { VideoSplash } from "@/components/VideoSplash";
 import "./globals.css";
 
@@ -14,6 +15,11 @@ export const metadata: Metadata = {
   description:
     "Record workshop repairs in Tamil, Hindi, or English. Ask in your language and hear approved fixes instantly with safety warnings and offline support.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Aasaan",
+    statusBarStyle: "default",
+  },
   icons: {
     icon: "/icon.png",
     apple: "/icon-512.png",
@@ -23,6 +29,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
   themeColor: "#141845",
 };
 
@@ -33,7 +41,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen antialiased selection:bg-amber-200 selection:text-[#141845]">
+      <body className="min-h-screen overscroll-none antialiased selection:bg-amber-200 selection:text-[#141845]">
+        <PwaRegistrar />
         <VideoSplash />
         {children}
       </body>

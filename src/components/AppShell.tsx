@@ -111,7 +111,7 @@ export function AppShell({
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col">
       {/* Premium Glass Top Navbar */}
-      <header className="no-print sticky top-0 z-40 border-b border-[#141845]/10 bg-white/88 px-3.5 py-2.5 backdrop-blur-xl">
+      <header className="no-print sticky top-0 z-40 border-b border-[#141845]/10 bg-white/88 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             {backHref ? (
@@ -233,7 +233,7 @@ export function AppShell({
       {user && (
         <nav
           aria-label="Primary navigation"
-          className="no-print fixed bottom-0 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-3 pb-3"
+          className="no-print fixed bottom-0 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <div className="flex items-center justify-around rounded-2xl border border-[#141845]/12 bg-white/92 px-1.5 py-1.5 shadow-[0_12px_36px_-10px_rgba(16,19,42,0.28)] backdrop-blur-xl">
             {navItems.map((item) => {
