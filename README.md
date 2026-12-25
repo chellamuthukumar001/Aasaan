@@ -25,20 +25,6 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 
 ---
 
-## Brand Intro Animation
-
-<div align="center">
-
-<a href="public/aasaan-loading.mp4">
-  <img src="public/aasaan-loading-poster.png" alt="Aasaan 5-second Tamil Kolam loading animation" width="320" />
-</a>
-
-<sub><b>5-second Tamil-inspired pure-white intro animation</b> (<code>public/aasaan-loading.mp4</code> · 900×900 · 30 fps · H.264): Sikku Kolam mandala → sunrise Dravidian gopuram with kalasam glints → meshing gear → lotus-petal sound ripples → amber wrench sweep → brand lockup.</sub>
-
-</div>
-
----
-
 ## Features
 
 On Indian factory floors, decades of troubleshooting wisdom live inside a few senior technicians' heads — often spoken in Tamil, Kannada, Telugu, or code-mixed "Tanglish" — while operators on the next shift speak Hindi or another language. **Aasaan turns a 30-second voice note into a verified, cross-lingual workshop operating system:**
