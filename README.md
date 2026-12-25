@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/logo.png" alt="Aasaan Logo" width="170" />
+
 # ஆசான் · आसान · Aasaan
 
 **Preserve every workshop's repair knowledge by voice — across languages, with zero hallucinated steps.**
@@ -10,10 +12,10 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_+_Storage-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Saaras_v4_|_105B_|_Mayura_|_Bulbul_v4-1E3A5F?style=flat-square)
-![Beta Lab](https://img.shields.io/badge/Sarvam_Beta_Lab-Live_Telemetry-4338CA?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Saaras_v4_|_105B_|_Mayura_|_Bulbul_v4-141845?style=flat-square)
+![Beta Lab](https://img.shields.io/badge/Sarvam_Beta_Lab-Live_Telemetry-F5820D?style=flat-square)
 
-[Quick Start](#quick-start) · [How It Works](#how-it-works) · [Live Benchmarks](#live-sarvam-benchmarks) · [Beta Lab](#sarvam-beta-lab-beta) · [Security & Safety](#safety-privacy--isolation) · [Deploy](#deploy-to-vercel)
+[Quick Start](#quick-start) · [Features](#features) · [How It Works](#how-it-works) · [Live Benchmarks](#live-sarvam-benchmarks) · [Beta Lab](#sarvam-beta-lab-beta) · [Security](#safety-privacy--isolation) · [Deploy](#deploy-to-vercel)
 
 </div>
 
@@ -23,20 +25,37 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 
 ---
 
-## Why Aasaan
+## Brand Intro Animation
 
-On Indian factory floors, decades of troubleshooting wisdom live inside a few senior technicians' heads — often spoken in Tamil, Kannada, Telugu, or code-mixed "Tanglish" — while operators on the next shift speak Hindi or another language. Paper logs stay blank, and generic chatbots guess dangerous instructions.
+<div align="center">
 
-**Aasaan turns a 30-second voice note into a verified, cross-lingual workshop manual:**
+<a href="public/aasaan-loading.mp4">
+  <img src="public/aasaan-loading-poster.png" alt="Aasaan 5-second Tamil Kolam loading animation" width="320" />
+</a>
+
+<sub><b>5-second Tamil-inspired pure-white intro animation</b> (<code>public/aasaan-loading.mp4</code> · 900×900 · 30 fps · H.264): Sikku Kolam mandala → sunrise Dravidian gopuram with kalasam glints → meshing gear → lotus-petal sound ripples → amber wrench sweep → brand lockup.</sub>
+
+</div>
+
+---
+
+## Features
+
+On Indian factory floors, decades of troubleshooting wisdom live inside a few senior technicians' heads — often spoken in Tamil, Kannada, Telugu, or code-mixed "Tanglish" — while operators on the next shift speak Hindi or another language. **Aasaan turns a 30-second voice note into a verified, cross-lingual workshop operating system:**
 
 | Capability | What Aasaan Does |
 | :--- | :--- |
-| **Voice Capture (30 s)** | Records Tanglish/Hinglish/English speech with consent gate, live mic energy meter, silence/noise warnings, and **IndexedDB offline clip recovery** |
-| **Strict Structuring** | Extracts `machine`, `symptom`, `cause`, `fix`, `parts[]`, and `downtime_minutes` using `null` for anything unspoken — validates with **Zod**, retries once, then falls back to manual entry |
+| **Voice Capture (30 s)** | Records Tanglish/Hinglish/English speech with consent gate, live mic energy meter, silence/noise warnings, and strict extraction (`null` for anything unspoken) |
 | **Approved-Only Matching** | Searches *only* owner-approved repairs for the **exact same workshop and machine** (max 3 results with record IDs like `FIX-1001`) |
 | **Cross-Lingual Playback** | Translates colloquial shop-floor Tamil → Hindi via **Mayura v1** and speaks it with **Bulbul v4 Flash** (cached per record & language), alongside original Tamil audio |
+| **Repeat Fault Warnings** | Flags any machine that hits the **same problem 3+ times in 30 days** on both Home and `/insights` with linked record IDs |
+| **Spare Parts & Stock** | Tracks every part used across repairs (usage count + machines) with live **In Stock / Out of Stock** toggles, quantity steppers, search, and filters |
+| **Expert Gap Report** | Surfaces machines where **only 1 technician** knows how to perform repairs (`1 Expert Only` risk badge) with direct cross-training links |
+| **Offline Recording Queue** | Multi-clip IndexedDB queue: tap **Save Offline** without Wi-Fi/mobile signal, then process notes one by one or **Process All** when back online |
+| **Downtime Cost Estimator** | Estimates money lost per machine from recorded downtime minutes and the owner's editable **`₹/hr` hourly rate** |
+| **Training Mode** | New workers practise with real approved past faults — speak or type what they would check *first* — and get grounded **Sarvam-105B** scoring, safety-lockout checks, and the approved fix reveal |
 | **Closed-Loop Escalation** | Unknown faults can be flagged as **Open Faults** in one tap; when a technician records the fix later, the fault resolves automatically |
-| **Printable QR Stickers** | `/machines` generates `@media print` stickers deep-linking straight to `/ask?m=<qr_id>` |
+| **Printable QR Stickers** | `/machines` generates branded `@media print` QR stickers deep-linking straight to `/ask?m=<qr_id>` |
 
 ---
 
@@ -45,15 +64,16 @@ On Indian factory floors, decades of troubleshooting wisdom live inside a few se
 ```mermaid
 flowchart LR
     subgraph Record["1 · Capture (Technician · Tamil)"]
-        A["Voice Consent + 30s Mic"] --> B["Saaras v4 STT<br/>codemix + keyterms"]
+        A["Consent + 30s Mic<br/>(or Save Offline)"] --> B["Saaras v4 STT<br/>codemix + keyterms"]
         B --> C["Sarvam-105B<br/>Strict JSON + Zod"]
         C --> D["Technician Confirms"]
         D --> E[("Supabase Postgres<br/>+ Private Audio")]
     end
 
-    subgraph Approve["2 · Verify (Owner)"]
+    subgraph Ops["2 · Verify & Operate (Owner)"]
         E --> F["Owner Approval Queue<br/>Play Original Audio"]
         F -->|Approved| G["Live Knowledge Base"]
+        G --> O["Insights · Repeat Alerts<br/>Expert Gaps · Downtime Cost<br/>Spare Parts · Training Mode"]
     end
 
     subgraph Ask["3 · Resolve (Worker · Hindi)"]
@@ -109,9 +129,9 @@ Built-in observability console for Technicians & Owners testing Sarvam models on
 
 - **Server-only Sarvam API key:** Every model call executes inside Next.js API routes; the browser never sees `SARVAM_API_KEY`.
 - **Strict Tenant & Role Isolation:** Sessions use HMAC-SHA256 signed `HttpOnly` cookies (`userId`, `workshopId`, `role`). PINs are stored as salted `scrypt` hashes. Every DB query, audio proxy, and QR lookup filters by `workshop_id`.
-- **Supabase RLS & Private Storage:** Row Level Security is enabled on all 8 tables (`anon` locked out by default), and voice recordings + cached TTS MP3s live in the private `aasaan-media` bucket.
+- **Supabase RLS & Private Storage:** Row Level Security is enabled on all tables (`anon` locked out by default), and voice recordings + cached TTS MP3s live in the private `aasaan-media` bucket.
 - **Anti-Hallucination Guards:** The server strips any `record_id` not present in the queried `approved` candidate set, drops `low` confidence guesses, and never invents repair advice.
-- **Failure Resilience:** Handles mic permission denial, silent/noisy audio (Web Audio RMS meter), API timeouts, and spotty shop-floor Wi-Fi (IndexedDB draft retention + one-tap retry + typed fallback).
+- **Failure Resilience:** Handles mic permission denial, silent/noisy audio (Web Audio RMS meter), API timeouts, and spotty shop-floor Wi-Fi (multi-clip IndexedDB offline queue + one-tap retry + typed fallback).
 
 ---
 
@@ -146,9 +166,10 @@ npm run dev                  # Open http://localhost:3000
 <summary><b>🗄️ Supabase Setup (click to expand)</b></summary>
 
 1. Create a Supabase project and open **SQL Editor → New query**.
-2. Run [`supabase/schema.sql`](supabase/schema.sql) (creates 8 tables, indexes, RLS policies, and private `aasaan-media` storage bucket).
-3. Run [`supabase/seed.sql`](supabase/seed.sql) for the clearly labelled `SAMPLE DATA` workshops (`SHK01` and `VNK02`).
-4. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never use the `anon` key on the server).
+2. Run [`supabase/schema.sql`](supabase/schema.sql) (creates core tables, RLS policies, and private `aasaan-media` storage bucket).
+3. Run [`supabase/migration-v2.sql`](supabase/migration-v2.sql) (adds `workshop_settings`, `spare_parts`, and `training_attempts` with RLS).
+4. Run [`supabase/seed.sql`](supabase/seed.sql) for the clearly labelled `SAMPLE DATA` workshops (`SHK01` and `VNK02`).
+5. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never use the `anon` key on the server).
 
 </details>
 
@@ -156,11 +177,15 @@ npm run dev                  # Open http://localhost:3000
 <summary><b>🗺️ Screens & API Routes (click to expand)</b></summary>
 
 **Screens**
-- `/login` — Workshop Code + PIN login (+ sample quick-fill chips)
-- `/` — Home with two large buttons (**Record a Fix** / **Ask Aasaan**), role badges, and Beta Lab link
-- `/record` — Consent gate, 30 s recorder, IndexedDB retry queue, Saaras v4 → Sarvam-105B confirm form
+- `/login` — Branded hero login with Workshop Code + PIN, quick-fill sample chips, and **Replay Intro**
+- `/` — Home with live downtime summary, repeat-fault alert banner, two large buttons (**Record a Fix** / **Ask Aasaan**), feature grid, and floating bottom nav
+- `/record` — Consent gate, 30 s recorder, **Save Offline** button, Saaras v4 → Sarvam-105B confirm form
 - `/ask` — QR deep-link (`/ask?m=<qr_id>`), voice/typed query, safety banner, translated TTS + original audio, Open Fault escalation
-- `/machines` — Machine list + print-ready QR stickers (+ owner Add Machine form)
+- `/insights` — Repeat fault warnings (≥3× / 30 d), downtime cost estimator (`₹/hr`), and Expert Gap report
+- `/parts` — Spare parts used across repairs with stock status toggles, quantity steppers, and filters
+- `/training` — Worker practice drills on approved past faults with **Sarvam-105B** grounded feedback
+- `/offline` — Multi-clip IndexedDB offline recording queue with one-tap **Process All**
+- `/machines` — Branded machine list + print-ready QR stickers (+ owner Add Machine form)
 - `/approve` — Owner approval queue (Pending / Live / Rejected / Open Faults) + Workshop Impact strip
 - `/beta` — Sarvam Beta Lab (telemetry, Saaras v4 A/B probe, ratings, `.md`/`.json` export)
 
@@ -170,6 +195,7 @@ npm run dev                  # Open http://localhost:3000
 - `POST /api/repairs/transcribe` · `POST /api/repairs/extract` · `GET/POST /api/repairs`
 - `PATCH /api/repairs/[id]/status` · `GET /api/repairs/[id]/audio`
 - `POST /api/ask` · `GET /api/tts/[translationId]`
+- `GET /api/insights` · `GET/PATCH /api/settings` · `GET/PUT /api/parts` · `GET/POST /api/training`
 - `GET /api/beta/metrics` · `POST /api/beta/feedback` · `POST /api/beta/probe` · `GET /api/beta/export`
 
 </details>
