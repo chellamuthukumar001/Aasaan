@@ -2,79 +2,60 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const SPLASH_KEY = "aasaan_splash_v3_seen";
-const VIDEO_URL = "/aasaan-loading.mp4?v=3";
-const POSTER_URL = "/aasaan-loading-poster.png?v=3";
+const VIDEO_URL = "/aasaan-loading.mp4?v=4";
+const POSTER_URL = "/aasaan-loading-poster.png?v=4";
 
 /**
- * Full-screen 6-second cinematic launch splash playing the custom rendered H.264
- * MP4 animation (`public/aasaan-loading.mp4`, verified 180 frames / 30fps / 6.00s).
- * Strict-Mode safe: never prematurely cancels on React dev double-mount, and
- * dismisses via `onEnded` so the entire 6-second animation plays through cleanly.
+ * Full-screen 6-second cinematic launch splash playing `public/aasaan-loading.mp4`
+ * (180 frames, 30 fps, 6.00 s).
+ *
+ * Lives in `RootLayout`, so in Next.js App Router:
+ * - Plays immediately on every full app open / browser refresh (zero flash).
+ * - Never replays when navigating between pages with `<Link>` / bottom nav.
+ * - Dismisses cleanly when the full 6 s video ends (`onEnded`), or on tap/click.
  */
 export function VideoSplash() {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [fading, setFading] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const dismissedRef = useRef(false);
-  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dismiss = useCallback(() => {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
-    try {
-      sessionStorage.setItem(SPLASH_KEY, "1");
-    } catch {
-      // ignore
-    }
-    if (fallbackTimerRef.current) {
-      clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     setFading(true);
     setTimeout(() => setVisible(false), 450);
   }, []);
 
   useEffect(() => {
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(SPLASH_KEY) === "1";
-    } catch {
-      seen = false;
+    const vid = videoRef.current;
+    if (vid) {
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.playsInline = true;
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // If autoplay is blocked by browser policy, still let poster show briefly
+        });
+      }
     }
-    if (seen) return;
-
-    // Show splash cleanly; do NOT set sessionStorage until playback finishes/skips
-    // so React Strict Mode double-mount in dev never swallows the splash.
-    const showId = setTimeout(() => {
-      dismissedRef.current = false;
-      setFading(false);
-      setVisible(true);
-    }, 0);
 
     // Safety cap (8.5s) in case a browser blocks autoplay completely
-    fallbackTimerRef.current = setTimeout(dismiss, 8500);
+    timerRef.current = setTimeout(dismiss, 8500);
 
     return () => {
-      clearTimeout(showId);
-      if (fallbackTimerRef.current) {
-        clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, [dismiss]);
-
-  useEffect(() => {
-    if (!visible || !videoRef.current) return;
-    const vid = videoRef.current;
-    vid.currentTime = 0;
-    const playPromise = vid.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        // Fallback auto-dismiss if browser strictly blocks autoplay
-      });
-    }
-  }, [visible]);
 
   if (!visible) return null;
 
@@ -83,7 +64,7 @@ export function VideoSplash() {
       onClick={dismiss}
       role="status"
       aria-label="Loading Aasaan"
-      className={`fixed inset-0 z-[100] flex cursor-pointer items-center justify-center bg-[#090b24] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[9999] flex cursor-pointer flex-col items-center justify-center bg-[#090b24] transition-opacity duration-500 ${
         fading ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
@@ -96,11 +77,19 @@ export function VideoSplash() {
         playsInline
         preload="auto"
         onEnded={dismiss}
-        className="h-auto w-[min(92vw,520px)] max-h-[90vh] rounded-3xl object-contain"
+        onError={dismiss}
+        className="h-auto w-[min(92vw,540px)] max-h-[86vh] rounded-3xl object-contain shadow-2xl"
       />
-      <span className="absolute bottom-6 rounded-full bg-white/10 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-white/60 backdrop-blur">
-        Tap anywhere to skip
-      </span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          dismiss();
+        }}
+        className="mt-4 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[11px] font-bold tracking-wider text-white/80 backdrop-blur transition hover:bg-white/20"
+      >
+        Skip Intro
+      </button>
     </div>
   );
 }
