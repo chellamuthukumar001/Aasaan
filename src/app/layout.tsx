@@ -41,7 +41,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen overscroll-none antialiased selection:bg-amber-200 selection:text-[#141845]">
+      <body className="min-h-screen overflow-x-hidden overscroll-none antialiased selection:bg-amber-200 selection:text-[#141845]">
+        <div className="app-bg-layer no-print" aria-hidden="true" />
         <PwaRegistrar />
         <VideoSplash />
         {children}

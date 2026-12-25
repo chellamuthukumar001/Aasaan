@@ -16,23 +16,33 @@
 
 body {
   background-color: #faf7f2;
-  background-image:
-    linear-gradient(
-      to bottom,
-      rgba(250, 247, 242, 0.28) 0%,
-      rgba(250, 247, 242, 0.16) 55%,
-      rgba(250, 247, 242, 0.22) 100%
-    ),
-    url("/app-bg.jpg");
-  background-size: cover;
-  background-position: center bottom;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-inter), "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
   touch-action: manipulation;
+}
+
+/* Fixed viewport-locked background layer — avoids Android WebView / iOS Safari
+   zoom glitches caused by `background-attachment: fixed` on long scroll pages. */
+.app-bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #faf7f2;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(250, 247, 242, 0.24) 0%,
+      rgba(250, 247, 242, 0.14) 55%,
+      rgba(250, 247, 242, 0.2) 100%
+    ),
+    url("/app-bg.jpg");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  transform: translateZ(0);
 }
 
 button, a {
@@ -41,17 +51,17 @@ button, a {
 }
 
 @media (max-width: 768px), (orientation: portrait) {
-  body {
+  .app-bg-layer {
     background-image:
       linear-gradient(
         to bottom,
-        rgba(250, 247, 242, 0.14) 0%,
+        rgba(250, 247, 242, 0.16) 0%,
         rgba(250, 247, 242, 0.08) 50%,
-        rgba(250, 247, 242, 0.14) 100%
+        rgba(250, 247, 242, 0.16) 100%
       ),
       url("/app-bg-mobile.jpg");
     background-size: cover;
-    background-position: center center;
+    background-position: center bottom;
   }
 }
 
