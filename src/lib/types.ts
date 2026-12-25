@@ -96,3 +96,51 @@ export interface OpenFault {
   resolved_repair_id: string | null;
   created_at: string;
 }
+
+export type TelemetryCapability =
+  | "stt"
+  | "extract"
+  | "match"
+  | "translate"
+  | "tts"
+  | "probe";
+
+export interface SarvamTelemetryEntry {
+  id: string;
+  workshop_id: string;
+  capability: TelemetryCapability;
+  endpoint: string;
+  model: string;
+  request_id: string | null;
+  http_status: number | null;
+  latency_ms: number;
+  ok: boolean;
+  fallback_used: boolean;
+  error_code: string | null;
+  language_pair: string | null;
+  meta: Record<string, string | number | boolean | null>;
+  created_at: string;
+}
+
+export type FeedbackCapability =
+  | "stt"
+  | "extract"
+  | "match"
+  | "translate"
+  | "tts"
+  | "overall";
+
+export interface BetaFeedbackEntry {
+  id: string;
+  workshop_id: string;
+  user_id: string;
+  user_name: string;
+  capability: FeedbackCapability;
+  rating: 1 | -1;
+  tag: string | null;
+  comment: string | null;
+  model: string | null;
+  request_id: string | null;
+  repair_code: string | null;
+  created_at: string;
+}

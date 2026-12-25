@@ -22,6 +22,7 @@ import {
   translateText,
 } from "@/lib/sarvam";
 import { uploadAudioObject } from "@/lib/storage";
+import { logSarvamTelemetry } from "@/lib/telemetry";
 
 const AskRequestSchema = z.object({
   machine_id: z.string().optional(),
@@ -80,6 +81,9 @@ export async function POST(req: Request) {
       });
     }
 
+    const onTelemetry = (ev: Parameters<typeof logSarvamTelemetry>[1]) =>
+      logSarvamTelemetry(session.workshopId, ev);
+
     const matchResult = await matchApprovedRepairs({
       query: parsed.data.query,
       queryLanguage: queryLang,
@@ -93,6 +97,7 @@ export async function POST(req: Request) {
         language: r.language,
         transcript: r.transcript,
       })),
+      onTelemetry,
     });
 
     if (matchResult.uncertain || matchResult.matches.length === 0) {
@@ -129,19 +134,20 @@ export async function POST(req: Request) {
         try {
           const [symptomTx, causeTx, fixTx, partsTx] = await Promise.all([
             repair.symptom
-              ? translateText({ text: repair.symptom, sourceLang, targetLang: replyLang })
+              ? translateText({ text: repair.symptom, sourceLang, targetLang: replyLang, onTelemetry })
               : Promise.resolve(null),
             repair.cause
-              ? translateText({ text: repair.cause, sourceLang, targetLang: replyLang })
+              ? translateText({ text: repair.cause, sourceLang, targetLang: replyLang, onTelemetry })
               : Promise.resolve(null),
             repair.fix
-              ? translateText({ text: repair.fix, sourceLang, targetLang: replyLang })
+              ? translateText({ text: repair.fix, sourceLang, targetLang: replyLang, onTelemetry })
               : Promise.resolve(null),
             repair.parts.length > 0
               ? translateText({
                   text: repair.parts.join(", "),
                   sourceLang,
                   targetLang: replyLang,
+                  onTelemetry,
                 })
               : Promise.resolve(null),
           ]);
@@ -161,6 +167,7 @@ export async function POST(req: Request) {
             const tts = await synthesizeWithBulbul({
               text: spokenText,
               targetLang: replyLang,
+              onTelemetry,
             });
             const ttsKey = `workshops/${session.workshopId}/tts/${repair.id}-${replyLang}.${tts.extension}`;
             ttsAudioPath = await uploadAudioObject({
@@ -203,6 +210,7 @@ export async function POST(req: Request) {
           const tts = await synthesizeWithBulbul({
             text: spokenParts.join(". "),
             targetLang: replyLang,
+            onTelemetry,
           });
           const ttsKey = `workshops/${session.workshopId}/tts/${repair.id}-${replyLang}.${tts.extension}`;
           const path = await uploadAudioObject({
@@ -260,6 +268,8 @@ export async function POST(req: Request) {
           : null,
         translation_failed: translationFailed,
         tts_failed: ttsFailed,
+        match_request_id: matchResult.requestId,
+        match_model: matchResult.model,
       });
     }
 

@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { getLangConfig, type LangCode } from "@/lib/languages";
+import { BetaFeedbackBar } from "./BetaFeedbackBar";
 
 export interface AskMatchCardData {
   repair_id: string;
@@ -41,6 +42,8 @@ export interface AskMatchCardData {
   } | null;
   translation_failed: boolean;
   tts_failed: boolean;
+  match_request_id?: string | null;
+  match_model?: string | null;
 }
 
 export function RepairAnswerCard({
@@ -200,6 +203,14 @@ export function RepairAnswerCard({
             </div>
           )}
         </div>
+
+        <BetaFeedbackBar
+          capability="match"
+          model={match.match_model}
+          requestId={match.match_request_id}
+          repairCode={match.record_code}
+          label="Beta test: rate this match & translation"
+        />
       </div>
     </article>
   );

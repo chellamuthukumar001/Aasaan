@@ -4,6 +4,10 @@
 //   - Chat:      POST https://api.sarvam.ai/v2/chat/completions   (sarvam-105b, OpenAI-compatible)
 //   - Translate: POST https://api.sarvam.ai/translate             (mayura:v1 / sarvam-translate:v1)
 //   - TTS:       POST https://api.sarvam.ai/text-to-speech        (bulbul:v4-flash, base64 audio)
+//
+// Beta Testers Track Instrumentation:
+// Every call optionally emits privacy-safe TelemetryEvent metrics (latency_ms,
+// request_id, model, http_status, fallback_used) with ZERO audio or PII.
 
 import { env } from "./env";
 import {
@@ -17,9 +21,12 @@ import {
   type MatchOutput,
   type RepairExtraction,
 } from "./schemas";
+import type { TelemetryEvent } from "./telemetry";
 
 const SARVAM_BASE = "https://api.sarvam.ai";
 const DEFAULT_TIMEOUT_MS = 25000;
+
+export type TelemetryCallback = (event: TelemetryEvent) => Promise<void> | void;
 
 export class SarvamError extends Error {
   status: number;
@@ -42,6 +49,15 @@ function assertApiKey(): string {
     );
   }
   return key;
+}
+
+async function emit(cb: TelemetryCallback | undefined, ev: TelemetryEvent) {
+  if (!cb) return;
+  try {
+    await cb(ev);
+  } catch {
+    // Telemetry must never disrupt core product behavior
+  }
 }
 
 async function fetchWithTimeout(
@@ -73,7 +89,6 @@ async function fetchWithTimeout(
 
 function safeJsonFromText(raw: string): unknown {
   const trimmed = raw.trim();
-  // Strip optional ```json fences just in case
   const unfenced = trimmed
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
@@ -89,6 +104,11 @@ export interface TranscribeResult {
   transcript: string;
   languageCode: string | null;
   languageProbability: number | null;
+  latencyMs: number;
+  model: string;
+  mode: string;
+  keytermsUsed: number;
+  fallbackUsed: boolean;
 }
 
 export async function transcribeWithSaaras(params: {
@@ -98,8 +118,16 @@ export async function transcribeWithSaaras(params: {
   languageCode?: string; // e.g. 'ta-IN', 'hi-IN', 'en-IN', or 'unknown'
   mode?: "transcribe" | "codemix" | "translate" | "verbatim" | "translit";
   extraKeyterms?: string[];
+  useKeyterms?: boolean;
+  onTelemetry?: TelemetryCallback;
+  telemetryCapability?: "stt" | "probe";
 }): Promise<TranscribeResult> {
   const apiKey = assertApiKey();
+  const model = env.sarvamSttModel();
+  const mode = params.mode || "codemix";
+  const langCode = params.languageCode || "unknown";
+  const capability = params.telemetryCapability || "stt";
+  const t0 = Date.now();
 
   const form = new FormData();
   const blobBytes = new Uint8Array(params.audioBuffer);
@@ -107,48 +135,64 @@ export async function transcribeWithSaaras(params: {
     type: params.mimeType || "audio/webm",
   });
   form.append("file", blob, params.filename || "recording.webm");
-  form.append("model", env.sarvamSttModel());
-  form.append("mode", params.mode || "codemix");
-  form.append("language_code", params.languageCode || "unknown");
+  form.append("model", model);
+  form.append("mode", mode);
+  form.append("language_code", langCode);
 
-  // Merge machine names + shop-floor vocabulary (max 50 terms, <= 64 chars each)
-  const terms = Array.from(
-    new Set(
-      [...(params.extraKeyterms || []), ...BASE_WORKSHOP_KEYTERMS]
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0 && t.length <= 64)
-    )
-  ).slice(0, 50);
+  const allowKeyterms =
+    params.useKeyterms !== false && model.startsWith("saaras:v4");
+  const terms = allowKeyterms
+    ? Array.from(
+        new Set(
+          [...(params.extraKeyterms || []), ...BASE_WORKSHOP_KEYTERMS]
+            .map((t) => t.trim())
+            .filter((t) => t.length > 0 && t.length <= 64)
+        )
+      ).slice(0, 50)
+    : [];
 
-  if (terms.length > 0 && env.sarvamSttModel().startsWith("saaras:v4")) {
+  if (terms.length > 0) {
     form.append("keyterms", JSON.stringify(terms));
   }
 
-  const res = await fetchWithTimeout(`${SARVAM_BASE}/speech-to-text`, {
-    method: "POST",
-    headers: {
-      "api-subscription-key": apiKey,
-    },
-    body: form,
-  });
+  try {
+    const res = await fetchWithTimeout(`${SARVAM_BASE}/speech-to-text`, {
+      method: "POST",
+      headers: {
+        "api-subscription-key": apiKey,
+      },
+      body: form,
+    });
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    console.error("[sarvam.stt] HTTP", res.status, body.slice(0, 300));
-    if (res.status === 422 || res.status === 400) {
-      // Retry once without keyterms in case format/field rejected
-      if (form.has("keyterms")) {
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error("[sarvam.stt] HTTP", res.status, body.slice(0, 300));
+      if ((res.status === 422 || res.status === 400) && form.has("keyterms")) {
         form.delete("keyterms");
         const retry = await fetchWithTimeout(`${SARVAM_BASE}/speech-to-text`, {
           method: "POST",
           headers: { "api-subscription-key": apiKey },
           body: form,
         });
+        const latencyMs = Date.now() - t0;
         if (retry.ok) {
           const data = (await retry.json()) as Record<string, unknown>;
+          const requestId =
+            typeof data.request_id === "string" ? data.request_id : null;
+          await emit(params.onTelemetry, {
+            capability,
+            endpoint: "/speech-to-text",
+            model,
+            requestId,
+            httpStatus: retry.status,
+            latencyMs,
+            ok: true,
+            fallbackUsed: true,
+            languagePair: langCode,
+            meta: { mode, keyterms_dropped: true, original_status: res.status },
+          });
           return {
-            requestId:
-              typeof data.request_id === "string" ? data.request_id : null,
+            requestId,
             transcript:
               typeof data.transcript === "string" ? data.transcript.trim() : "",
             languageCode:
@@ -157,34 +201,135 @@ export async function transcribeWithSaaras(params: {
               typeof data.language_probability === "number"
                 ? data.language_probability
                 : null,
+            latencyMs,
+            model,
+            mode,
+            keytermsUsed: 0,
+            fallbackUsed: true,
           };
         }
       }
+
+      const latencyMs = Date.now() - t0;
+      await emit(params.onTelemetry, {
+        capability,
+        endpoint: "/speech-to-text",
+        model,
+        httpStatus: res.status,
+        latencyMs,
+        ok: false,
+        errorCode: res.status === 422 || res.status === 400 ? "BAD_AUDIO" : "STT_FAILED",
+        languagePair: langCode,
+        meta: { mode, keyterms_count: terms.length },
+      });
+
+      if (res.status === 422 || res.status === 400) {
+        throw new SarvamError(
+          "Audio format or duration could not be processed (keep under 30s).",
+          422,
+          "BAD_AUDIO"
+        );
+      }
       throw new SarvamError(
-        "Audio format or duration could not be processed (keep under 30s).",
-        422,
-        "BAD_AUDIO"
+        `Speech-to-text failed (${res.status}).`,
+        res.status >= 500 ? 502 : res.status,
+        "STT_FAILED"
       );
     }
-    throw new SarvamError(
-      `Speech-to-text failed (${res.status}).`,
-      res.status >= 500 ? 502 : res.status,
-      "STT_FAILED"
-    );
-  }
 
-  const data = (await res.json()) as Record<string, unknown>;
-  return {
-    requestId: typeof data.request_id === "string" ? data.request_id : null,
-    transcript:
-      typeof data.transcript === "string" ? data.transcript.trim() : "",
-    languageCode:
-      typeof data.language_code === "string" ? data.language_code : null,
-    languageProbability:
-      typeof data.language_probability === "number"
-        ? data.language_probability
-        : null,
-  };
+    const data = (await res.json()) as Record<string, unknown>;
+    const latencyMs = Date.now() - t0;
+    const requestId = typeof data.request_id === "string" ? data.request_id : null;
+    await emit(params.onTelemetry, {
+      capability,
+      endpoint: "/speech-to-text",
+      model,
+      requestId,
+      httpStatus: res.status,
+      latencyMs,
+      ok: true,
+      languagePair:
+        typeof data.language_code === "string" ? data.language_code : langCode,
+      meta: {
+        mode,
+        keyterms_count: terms.length,
+        transcript_chars:
+          typeof data.transcript === "string" ? data.transcript.length : 0,
+        lang_prob:
+          typeof data.language_probability === "number"
+            ? Number(data.language_probability.toFixed(3))
+            : null,
+      },
+    });
+
+    return {
+      requestId,
+      transcript:
+        typeof data.transcript === "string" ? data.transcript.trim() : "",
+      languageCode:
+        typeof data.language_code === "string" ? data.language_code : null,
+      languageProbability:
+        typeof data.language_probability === "number"
+          ? data.language_probability
+          : null,
+      latencyMs,
+      model,
+      mode,
+      keytermsUsed: terms.length,
+      fallbackUsed: false,
+    };
+  } catch (err) {
+    if (!(err instanceof SarvamError)) {
+      await emit(params.onTelemetry, {
+        capability,
+        endpoint: "/speech-to-text",
+        model,
+        latencyMs: Date.now() - t0,
+        ok: false,
+        errorCode: "UNEXPECTED",
+        languagePair: langCode,
+      });
+    }
+    throw err;
+  }
+}
+
+// Beta Lab A/B probe: compares Saaras v4 `codemix + keyterms` vs plain `transcribe`
+export async function compareSaarasModes(params: {
+  audioBuffer: Buffer;
+  filename: string;
+  mimeType: string;
+  languageCode: string;
+  extraKeyterms?: string[];
+  onTelemetry?: TelemetryCallback;
+}): Promise<{
+  codemixWithKeyterms: TranscribeResult;
+  plainTranscribe: TranscribeResult;
+}> {
+  const [codemixWithKeyterms, plainTranscribe] = await Promise.all([
+    transcribeWithSaaras({
+      audioBuffer: params.audioBuffer,
+      filename: params.filename,
+      mimeType: params.mimeType,
+      languageCode: params.languageCode,
+      mode: "codemix",
+      extraKeyterms: params.extraKeyterms,
+      useKeyterms: true,
+      onTelemetry: params.onTelemetry,
+      telemetryCapability: "probe",
+    }),
+    transcribeWithSaaras({
+      audioBuffer: params.audioBuffer,
+      filename: params.filename,
+      mimeType: params.mimeType,
+      languageCode: params.languageCode,
+      mode: "transcribe",
+      useKeyterms: false,
+      onTelemetry: params.onTelemetry,
+      telemetryCapability: "probe",
+    }),
+  ]);
+  return { codemixWithKeyterms, plainTranscribe };
 }
 
 // ---------------------------------------------------------------------------
@@ -195,10 +340,16 @@ async function sarvamChatJson(params: {
   user: string;
   temperature?: number;
   maxTokens?: number;
-}): Promise<string> {
+  capability: "extract" | "match";
+  languagePair?: string;
+  meta?: Record<string, string | number | boolean | null>;
+  onTelemetry?: TelemetryCallback;
+}): Promise<{ content: string; requestId: string | null; model: string }> {
   const apiKey = assertApiKey();
+  const model = env.sarvamChatModel();
+  const t0 = Date.now();
   const payload = {
-    model: env.sarvamChatModel(),
+    model,
     temperature: params.temperature ?? 0,
     max_tokens: params.maxTokens ?? 700,
     response_format: { type: "json_object" },
@@ -217,9 +368,21 @@ async function sarvamChatJson(params: {
     body: JSON.stringify(payload),
   });
 
+  const latencyMs = Date.now() - t0;
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error("[sarvam.chat] HTTP", res.status, body.slice(0, 300));
+    await emit(params.onTelemetry, {
+      capability: params.capability,
+      endpoint: "/v2/chat/completions",
+      model,
+      httpStatus: res.status,
+      latencyMs,
+      ok: false,
+      errorCode: "CHAT_FAILED",
+      languagePair: params.languagePair || null,
+      meta: params.meta,
+    });
     throw new SarvamError(
       `Reasoning model failed (${res.status}).`,
       res.status >= 500 ? 502 : res.status,
@@ -228,17 +391,48 @@ async function sarvamChatJson(params: {
   }
 
   const data = (await res.json()) as {
+    id?: string;
     choices?: Array<{ message?: { content?: string } }>;
   };
   const content = data.choices?.[0]?.message?.content;
+  const requestId =
+    (typeof data.id === "string" && data.id) ||
+    res.headers.get("x-request-id") ||
+    null;
+
   if (!content || typeof content !== "string") {
+    await emit(params.onTelemetry, {
+      capability: params.capability,
+      endpoint: "/v2/chat/completions",
+      model,
+      requestId,
+      httpStatus: res.status,
+      latencyMs,
+      ok: false,
+      errorCode: "EMPTY_CHAT_RESPONSE",
+      languagePair: params.languagePair || null,
+      meta: params.meta,
+    });
     throw new SarvamError(
       "Model returned an empty response.",
       502,
       "EMPTY_CHAT_RESPONSE"
     );
   }
-  return content;
+
+  await emit(params.onTelemetry, {
+    capability: params.capability,
+    endpoint: "/v2/chat/completions",
+    model,
+    requestId,
+    httpStatus: res.status,
+    latencyMs,
+    ok: true,
+    languagePair: params.languagePair || null,
+    meta: { ...(params.meta || {}), output_chars: content.length },
+  });
+
+  return { content, requestId, model };
 }
 
 // ---------------------------------------------------------------------------
@@ -249,9 +443,12 @@ export async function extractRepairFromTranscript(params: {
   language: string;
   machineNames: string[];
   selectedMachineName?: string | null;
+  onTelemetry?: TelemetryCallback;
 }): Promise<{
   extraction: RepairExtraction | null;
   retried: boolean;
+  requestId: string | null;
+  model: string;
   error?: string;
 }> {
   const systemPrompt = [
@@ -283,6 +480,9 @@ export async function extractRepairFromTranscript(params: {
   });
 
   let lastError = "";
+  let lastRequestId: string | null = null;
+  const activeModel = env.sarvamChatModel();
+
   for (let attempt = 0; attempt < 2; attempt++) {
     const promptUser =
       attempt === 0
@@ -290,20 +490,23 @@ export async function extractRepairFromTranscript(params: {
         : `${baseUser}\n\nPrevious output failed validation (${lastError}). Fix strictly and return valid JSON with ONLY the requested keys.`;
 
     try {
-      const raw = await sarvamChatJson({
+      const { content: raw, requestId } = await sarvamChatJson({
         system: systemPrompt,
         user: promptUser,
         temperature: 0,
         maxTokens: 600,
+        capability: "extract",
+        languagePair: params.language,
+        meta: { attempt: attempt + 1, transcript_chars: params.transcript.length },
+        onTelemetry: params.onTelemetry,
       });
+      lastRequestId = requestId;
       const parsedJson = safeJsonFromText(raw);
-      // Force verbatim transcript so the LLM cannot alter what the technician said
       if (parsedJson && typeof parsedJson === "object") {
         (parsedJson as Record<string, unknown>).transcript = params.transcript;
         if (!(parsedJson as Record<string, unknown>).language) {
           (parsedJson as Record<string, unknown>).language = params.language;
         }
-        // Normalize undefined to null safely
         for (const k of ["machine", "symptom", "cause", "fix", "downtime_minutes"]) {
           if ((parsedJson as Record<string, unknown>)[k] === undefined) {
             (parsedJson as Record<string, unknown>)[k] = null;
@@ -315,7 +518,12 @@ export async function extractRepairFromTranscript(params: {
       }
       const validated = RepairExtractionSchema.safeParse(parsedJson);
       if (validated.success) {
-        return { extraction: validated.data, retried: attempt > 0 };
+        return {
+          extraction: validated.data,
+          retried: attempt > 0,
+          requestId,
+          model: activeModel,
+        };
       }
       lastError = validated.error.issues
         .map((i) => `${i.path.join(".")}: ${i.message}`)
@@ -331,6 +539,8 @@ export async function extractRepairFromTranscript(params: {
   return {
     extraction: null,
     retried: true,
+    requestId: lastRequestId,
+    model: activeModel,
     error: lastError || "Could not extract structured fields.",
   };
 }
@@ -353,9 +563,11 @@ export async function matchApprovedRepairs(params: {
   queryLanguage: string;
   machineName: string;
   candidates: MatchCandidate[];
-}): Promise<MatchOutput> {
+  onTelemetry?: TelemetryCallback;
+}): Promise<MatchOutput & { requestId: string | null; model: string }> {
+  const activeModel = env.sarvamChatModel();
   if (params.candidates.length === 0) {
-    return { matches: [], uncertain: true };
+    return { matches: [], uncertain: true, requestId: null, model: activeModel };
   }
 
   const allowedIds = new Set(params.candidates.map((c) => c.record_code));
@@ -390,20 +602,23 @@ export async function matchApprovedRepairs(params: {
     })),
   });
 
-  const raw = await sarvamChatJson({
+  const { content: raw, requestId } = await sarvamChatJson({
     system: systemPrompt,
     user: userPayload,
     temperature: 0,
     maxTokens: 500,
+    capability: "match",
+    languagePair: params.queryLanguage,
+    meta: { candidate_count: params.candidates.length },
+    onTelemetry: params.onTelemetry,
   });
 
   const parsedJson = safeJsonFromText(raw);
   const validated = MatchOutputSchema.safeParse(parsedJson);
   if (!validated.success) {
-    return { matches: [], uncertain: true };
+    return { matches: [], uncertain: true, requestId, model: activeModel };
   }
 
-  // Server-side guard: drop any hallucinated IDs or low-confidence guesses
   const safeMatches = validated.data.matches
     .filter(
       (m) =>
@@ -413,10 +628,10 @@ export async function matchApprovedRepairs(params: {
     .slice(0, 3);
 
   if (safeMatches.length === 0 || validated.data.uncertain) {
-    return { matches: [], uncertain: true };
+    return { matches: [], uncertain: true, requestId, model: activeModel };
   }
 
-  return { matches: safeMatches, uncertain: false };
+  return { matches: safeMatches, uncertain: false, requestId, model: activeModel };
 }
 
 // ---------------------------------------------------------------------------
@@ -445,9 +660,12 @@ async function callTranslateEndpoint(params: {
   sourceLang: string;
   targetLang: string;
   model: string;
+  fallbackUsed: boolean;
+  onTelemetry?: TelemetryCallback;
 }): Promise<string> {
   const apiKey = assertApiKey();
   const isMayura = params.model.startsWith("mayura");
+  const t0 = Date.now();
 
   const body: Record<string, unknown> = {
     input: params.input,
@@ -466,8 +684,21 @@ async function callTranslateEndpoint(params: {
     body: JSON.stringify(body),
   });
 
+  const latencyMs = Date.now() - t0;
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
+    await emit(params.onTelemetry, {
+      capability: "translate",
+      endpoint: "/translate",
+      model: params.model,
+      httpStatus: res.status,
+      latencyMs,
+      ok: false,
+      fallbackUsed: params.fallbackUsed,
+      errorCode: `HTTP_${res.status}`,
+      languagePair: `${params.sourceLang}->${params.targetLang}`,
+      meta: { input_chars: params.input.length },
+    });
     throw new SarvamError(
       `Translate (${params.model}) failed: ${res.status} ${errText.slice(0, 140)}`,
       res.status >= 500 ? 502 : res.status,
@@ -475,14 +706,43 @@ async function callTranslateEndpoint(params: {
     );
   }
 
-  const data = (await res.json()) as { translated_text?: string };
+  const data = (await res.json()) as {
+    request_id?: string;
+    translated_text?: string;
+  };
   if (!data.translated_text) {
+    await emit(params.onTelemetry, {
+      capability: "translate",
+      endpoint: "/translate",
+      model: params.model,
+      requestId: data.request_id || null,
+      httpStatus: res.status,
+      latencyMs,
+      ok: false,
+      fallbackUsed: params.fallbackUsed,
+      errorCode: "EMPTY_TRANSLATION",
+      languagePair: `${params.sourceLang}->${params.targetLang}`,
+    });
     throw new SarvamError(
       "Translate API returned empty text.",
       502,
       "EMPTY_TRANSLATION"
     );
   }
+
+  await emit(params.onTelemetry, {
+    capability: "translate",
+    endpoint: "/translate",
+    model: params.model,
+    requestId: data.request_id || null,
+    httpStatus: res.status,
+    latencyMs,
+    ok: true,
+    fallbackUsed: params.fallbackUsed,
+    languagePair: `${params.sourceLang}->${params.targetLang}`,
+    meta: { input_chars: params.input.length },
+  });
+
   return data.translated_text;
 }
 
@@ -490,6 +750,7 @@ export async function translateText(params: {
   text: string;
   sourceLang: string;
   targetLang: string;
+  onTelemetry?: TelemetryCallback;
 }): Promise<string> {
   const clean = params.text.trim();
   if (!clean) return "";
@@ -508,6 +769,8 @@ export async function translateText(params: {
         sourceLang: params.sourceLang,
         targetLang: params.targetLang,
         model: primary,
+        fallbackUsed: false,
+        onTelemetry: params.onTelemetry,
       });
       out.push(translated);
     } catch (primaryErr) {
@@ -521,22 +784,27 @@ export async function translateText(params: {
           sourceLang: params.sourceLang,
           targetLang: params.targetLang,
           model: fallback,
+          fallbackUsed: true,
+          onTelemetry: params.onTelemetry,
         });
         out.push(translated);
       } catch {
-        // Safe pivot through English if direct pair (e.g. ta-IN -> hi-IN) fails
         if (params.sourceLang !== "en-IN" && params.targetLang !== "en-IN") {
           const en = await callTranslateEndpoint({
             input: chunk,
             sourceLang: params.sourceLang,
             targetLang: "en-IN",
             model: fallback,
+            fallbackUsed: true,
+            onTelemetry: params.onTelemetry,
           });
           const target = await callTranslateEndpoint({
             input: en,
             sourceLang: "en-IN",
             targetLang: params.targetLang,
             model: fallback,
+            fallbackUsed: true,
+            onTelemetry: params.onTelemetry,
           });
           out.push(target);
         } else {
@@ -555,16 +823,28 @@ export async function translateText(params: {
 export async function synthesizeWithBulbul(params: {
   text: string;
   targetLang: LangCode;
-}): Promise<{ audioBuffer: Buffer; mimeType: string; extension: string }> {
+  onTelemetry?: TelemetryCallback;
+}): Promise<{
+  audioBuffer: Buffer;
+  mimeType: string;
+  extension: string;
+  model: string;
+  speaker: string;
+  requestId: string | null;
+}> {
   const apiKey = assertApiKey();
   const langCfg = getLangConfig(params.targetLang);
-  // REST limit is 2500 characters; trim cleanly
   const safeText = params.text.trim().slice(0, 2400);
   if (!safeText) {
     throw new SarvamError("No text provided for speech synthesis.", 400, "EMPTY_TTS");
   }
 
-  const attemptSynthesize = async (model: string, speaker: string) => {
+  const attemptSynthesize = async (
+    model: string,
+    speaker: string,
+    fallbackUsed: boolean
+  ) => {
+    const t0 = Date.now();
     const res = await fetchWithTimeout(`${SARVAM_BASE}/text-to-speech`, {
       method: "POST",
       headers: {
@@ -581,8 +861,21 @@ export async function synthesizeWithBulbul(params: {
       }),
     });
 
+    const latencyMs = Date.now() - t0;
     if (!res.ok) {
       const body = await res.text().catch(() => "");
+      await emit(params.onTelemetry, {
+        capability: "tts",
+        endpoint: "/text-to-speech",
+        model,
+        httpStatus: res.status,
+        latencyMs,
+        ok: false,
+        fallbackUsed,
+        errorCode: `HTTP_${res.status}`,
+        languagePair: params.targetLang,
+        meta: { speaker, chars: safeText.length },
+      });
       throw new SarvamError(
         `TTS (${model}/${speaker}) failed: ${res.status} ${body.slice(0, 200)}`,
         res.status,
@@ -590,26 +883,59 @@ export async function synthesizeWithBulbul(params: {
       );
     }
 
-    const data = (await res.json()) as { audios?: string[] };
+    const data = (await res.json()) as {
+      request_id?: string;
+      audios?: string[];
+    };
     const b64 = data.audios?.[0];
     if (!b64) {
+      await emit(params.onTelemetry, {
+        capability: "tts",
+        endpoint: "/text-to-speech",
+        model,
+        requestId: data.request_id || null,
+        httpStatus: res.status,
+        latencyMs,
+        ok: false,
+        fallbackUsed,
+        errorCode: "EMPTY_TTS_AUDIO",
+        languagePair: params.targetLang,
+        meta: { speaker },
+      });
       throw new SarvamError("TTS returned no audio data.", 502, "EMPTY_TTS_AUDIO");
     }
+
+    await emit(params.onTelemetry, {
+      capability: "tts",
+      endpoint: "/text-to-speech",
+      model,
+      requestId: data.request_id || null,
+      httpStatus: res.status,
+      latencyMs,
+      ok: true,
+      fallbackUsed,
+      languagePair: params.targetLang,
+      meta: { speaker, chars: safeText.length },
+    });
+
     return {
       audioBuffer: Buffer.from(b64, "base64"),
       mimeType: "audio/mpeg",
       extension: "mp3",
+      model,
+      speaker,
+      requestId: data.request_id || null,
     };
   };
 
   const model = env.sarvamTtsModel();
   try {
-    return await attemptSynthesize(model, langCfg.defaultTtsSpeaker);
+    return await attemptSynthesize(model, langCfg.defaultTtsSpeaker, false);
   } catch (err) {
     console.warn(
       "[sarvam.tts] Primary speaker failed, trying bulbul:v3/shubh:",
       err instanceof Error ? err.message : err
     );
-    return await attemptSynthesize("bulbul:v3", "shubh");
+    return await attemptSynthesize("bulbul:v3", "shubh", true);
   }
 }

@@ -101,3 +101,20 @@ export const CreateOpenFaultSchema = z.object({
   language: LangCodeSchema.default("hi-IN"),
   query_text: z.string().trim().min(2).max(500),
 });
+
+export const BetaFeedbackSchema = z.object({
+  capability: z.enum([
+    "stt",
+    "extract",
+    "match",
+    "translate",
+    "tts",
+    "overall",
+  ]),
+  rating: z.union([z.literal(1), z.literal(-1)]),
+  tag: z.string().trim().max(60).nullable().optional(),
+  comment: z.string().trim().max(500).nullable().optional(),
+  model: z.string().trim().max(80).nullable().optional(),
+  request_id: z.string().trim().max(120).nullable().optional(),
+  repair_code: z.string().trim().max(40).nullable().optional(),
+});

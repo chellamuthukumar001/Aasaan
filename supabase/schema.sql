@@ -103,6 +103,43 @@ create index if not exists idx_machines_workshop on public.machines (workshop_id
 create index if not exists idx_repairs_lookup on public.repairs (workshop_id, machine_id, status, created_at desc);
 create index if not exists idx_open_faults_workshop on public.open_faults (workshop_id, status, created_at desc);
 
+-- 7. Sarvam Beta Telemetry (privacy-safe: NO audio, NO transcripts, NO PII)
+create table if not exists public.sarvam_telemetry (
+  id uuid primary key default gen_random_uuid(),
+  workshop_id uuid not null references public.workshops(id) on delete cascade,
+  capability text not null check (capability in ('stt', 'extract', 'match', 'translate', 'tts', 'probe')),
+  endpoint text not null,
+  model text not null,
+  request_id text,
+  http_status integer,
+  latency_ms integer not null,
+  ok boolean not null,
+  fallback_used boolean not null default false,
+  error_code text,
+  language_pair text,
+  meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- 8. Beta Tester Feedback (human quality ratings tied to Sarvam request_ids)
+create table if not exists public.beta_feedback (
+  id uuid primary key default gen_random_uuid(),
+  workshop_id uuid not null references public.workshops(id) on delete cascade,
+  user_id uuid not null references public.users(id),
+  user_name text not null,
+  capability text not null check (capability in ('stt', 'extract', 'match', 'translate', 'tts', 'overall')),
+  rating smallint not null check (rating in (-1, 1)),
+  tag text,
+  comment text,
+  model text,
+  request_id text,
+  repair_code text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_telemetry_workshop on public.sarvam_telemetry (workshop_id, created_at desc);
+create index if not exists idx_beta_feedback_workshop on public.beta_feedback (workshop_id, created_at desc);
+
 -- =============================================================================
 -- Row Level Security (Defense-in-Depth)
 -- Next.js server routes use SUPABASE_SERVICE_ROLE_KEY after verifying the signed
@@ -115,6 +152,8 @@ alter table public.machines enable row level security;
 alter table public.repairs enable row level security;
 alter table public.repair_translations enable row level security;
 alter table public.open_faults enable row level security;
+alter table public.sarvam_telemetry enable row level security;
+alter table public.beta_feedback enable row level security;
 
 -- Create private storage bucket for recordings & cached TTS MP3s
 insert into storage.buckets (id, name, public)

@@ -10,8 +10,11 @@ import {
   getMachineByQrId,
   listMachines,
   listRepairs,
+  listTelemetry,
+  recordTelemetry,
 } from "../src/lib/db";
 import { MatchOutputSchema, RepairExtractionSchema } from "../src/lib/schemas";
+import { summarizeTelemetry } from "../src/lib/telemetry";
 
 async function main() {
   // 1. PIN hashing + verification
@@ -100,6 +103,60 @@ async function main() {
     false,
     "Approved filter must exclude pending repairs"
   );
+
+  // 6. Beta telemetry summarization + tenant isolation
+  await recordTelemetry({
+    workshopId: DEMO_IDS.wsVinayaka,
+    capability: "stt",
+    endpoint: "/speech-to-text",
+    model: "saaras:v4",
+    requestId: "req-vnk-secret",
+    httpStatus: 200,
+    latencyMs: 9999,
+    ok: true,
+  });
+  const shkTel = await listTelemetry(DEMO_IDS.wsShakti, 50);
+  assert.equal(
+    shkTel.some((t) => t.request_id === "req-vnk-secret"),
+    false,
+    "SHK01 must never see VNK02 telemetry"
+  );
+  const summary = summarizeTelemetry([
+    {
+      id: "1",
+      workshop_id: DEMO_IDS.wsShakti,
+      capability: "stt",
+      endpoint: "/speech-to-text",
+      model: "saaras:v4",
+      request_id: "r1",
+      http_status: 200,
+      latency_ms: 400,
+      ok: true,
+      fallback_used: false,
+      error_code: null,
+      language_pair: "ta-IN",
+      meta: {},
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: "2",
+      workshop_id: DEMO_IDS.wsShakti,
+      capability: "stt",
+      endpoint: "/speech-to-text",
+      model: "saaras:v4",
+      request_id: "r2",
+      http_status: 200,
+      latency_ms: 1000,
+      ok: true,
+      fallback_used: true,
+      error_code: null,
+      language_pair: "ta-IN",
+      meta: {},
+      created_at: new Date().toISOString(),
+    },
+  ]);
+  assert.equal(summary[0]?.avgLatencyMs, 700, "Avg latency must be 700ms");
+  assert.equal(summary[0]?.fallbacks, 1, "Fallback count must be 1");
 
   console.log("✅ All Aasaan smoke tests passed!");
 }

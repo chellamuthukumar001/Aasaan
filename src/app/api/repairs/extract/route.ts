@@ -4,6 +4,7 @@ import { handleApiError } from "@/lib/api-utils";
 import { requireSession } from "@/lib/auth";
 import { listMachines } from "@/lib/db";
 import { extractRepairFromTranscript } from "@/lib/sarvam";
+import { logSarvamTelemetry } from "@/lib/telemetry";
 
 const ExtractRequestSchema = z.object({
   transcript: z.string().trim().min(2).max(3000),
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       language: parsed.data.language,
       machineNames: machines.map((m) => m.name),
       selectedMachineName: selectedMachine?.name || null,
+      onTelemetry: (ev) => logSarvamTelemetry(session.workshopId, ev),
     });
 
     if (!result.extraction) {
@@ -71,6 +73,8 @@ export async function POST(req: Request) {
       suggested_machine_id: matchedMachine?.id || null,
       needsManualEntry: false,
       retried: result.retried,
+      request_id: result.requestId,
+      model: result.model,
     });
   } catch (err) {
     return handleApiError(err);

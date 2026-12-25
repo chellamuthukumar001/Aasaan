@@ -32,6 +32,18 @@ All Sarvam calls run **server-side only** using `SARVAM_API_KEY`:
 
 ---
 
+## Beta Testers Track Tooling (`/beta`)
+
+Built specifically for the **Sarvam End-Year Hackathon — Beta Testers Track**:
+
+- **Live Telemetry & Reliability Console (`/beta`):** Logs privacy-safe metrics (`request_id`, `model`, `endpoint`, `http_status`, `latency_ms`, `fallback_used`, `error_code` — **never** audio or transcripts) with per-capability **p50 / p95 latency** and success rates.
+- **Saaras v4 A/B Mode Probe:** Record one shop-floor clip inside `/beta` and compare `mode="codemix" + keyterms` side-by-side against plain `mode="transcribe"` (without keyterms), with latency and `request_id` for both calls.
+- **1-Tap Human Quality Ratings:** Compact 👍 / 👎 + diagnostic tags (`Tanglish/Hinglish`, `Keyterm hit`, `Translation tone`, `TTS pronunciation`, `Noise handling`, `Wrong match`) embedded on `/record` extraction and `/ask` answer cards.
+- **Env-Swappable Beta Models:** Swap any early-access model ID (e.g. `SARVAM_CHAT_MODEL=sarvam-105b-conversations`) in `.env.local` with zero code changes.
+- **One-Click Field Report Export:** Download an anonymized Markdown (`.md`) or JSON report directly from `/beta` to attach to [BETA_REPORT.md](BETA_REPORT.md) and share with the Sarvam team.
+
+---
+
 ## Hackathon-Winning Enhancements Included
 
 - **Dynamic `keyterms` + `codemix` STT** for Tanglish/Hinglish repair vocabulary.

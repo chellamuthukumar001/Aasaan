@@ -6,6 +6,7 @@ import { listMachines } from "@/lib/db";
 import { isValidLang } from "@/lib/languages";
 import { transcribeWithSaaras } from "@/lib/sarvam";
 import { uploadAudioObject } from "@/lib/storage";
+import { logSarvamTelemetry } from "@/lib/telemetry";
 
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024; // 12 MB safety cap
 
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
       languageCode: isValidLang(languageHint) ? languageHint : "unknown",
       mode: "codemix",
       extraKeyterms: machineTerms,
+      onTelemetry: (ev) => logSarvamTelemetry(session.workshopId, ev),
     });
 
     if (!stt.transcript || stt.transcript.trim().length < 2) {

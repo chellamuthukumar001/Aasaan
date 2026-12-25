@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckSquare,
+  FlaskConical,
   MessageSquareText,
   Mic,
   QrCode,
@@ -158,6 +159,28 @@ export default function HomePage() {
             </span>
           </Link>
         </div>
+
+        {canRecord && (
+          <Link
+            href="/beta"
+            className="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-indigo-950 transition hover:bg-indigo-100/70"
+          >
+            <div className="flex items-center gap-2.5">
+              <FlaskConical className="h-5 w-5 text-indigo-700" />
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-wide">
+                  Sarvam Beta Lab
+                </div>
+                <div className="text-[11px] font-medium text-indigo-800/80">
+                  Telemetry, Saaras v4 A/B probe & report export
+                </div>
+              </div>
+            </div>
+            <span className="rounded-lg bg-indigo-700 px-2 py-1 text-[10px] font-extrabold text-white">
+              BETA
+            </span>
+          </Link>
+        )}
 
         <p className="pt-2 text-center text-[11px] font-semibold text-orange-800">
           ⚠ {cfg.ui.isolatePower}

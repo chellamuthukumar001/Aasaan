@@ -13,10 +13,14 @@ import { env } from "./env";
 import type { LangCode } from "./languages";
 import type { RepairStatus, UserRole } from "./schemas";
 import type {
+  BetaFeedbackEntry,
+  FeedbackCapability,
   Machine,
   OpenFault,
   RepairRecord,
   RepairTranslation,
+  SarvamTelemetryEntry,
+  TelemetryCapability,
   UserRecord,
   Workshop,
 } from "./types";
@@ -28,6 +32,8 @@ interface LocalDbShape {
   repairs: RepairRecord[];
   repair_translations: RepairTranslation[];
   open_faults: OpenFault[];
+  sarvam_telemetry?: SarvamTelemetryEntry[];
+  beta_feedback?: BetaFeedbackEntry[];
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
@@ -278,6 +284,8 @@ function buildInitialSeed(): LocalDbShape {
     ],
     repair_translations: [],
     open_faults: [],
+    sarvam_telemetry: [],
+    beta_feedback: [],
   };
 }
 
@@ -887,6 +895,167 @@ export async function resolveOpenFault(params: {
     };
     writeLocalDb(db);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Sarvam Beta Telemetry (privacy-safe API metrics — NO audio or transcripts)
+// ---------------------------------------------------------------------------
+export async function recordTelemetry(params: {
+  workshopId: string;
+  capability: TelemetryCapability;
+  endpoint: string;
+  model: string;
+  requestId?: string | null;
+  httpStatus?: number | null;
+  latencyMs: number;
+  ok: boolean;
+  fallbackUsed?: boolean;
+  errorCode?: string | null;
+  languagePair?: string | null;
+  meta?: Record<string, string | number | boolean | null>;
+}): Promise<void> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    await sb.from("sarvam_telemetry").insert({
+      workshop_id: params.workshopId,
+      capability: params.capability,
+      endpoint: params.endpoint,
+      model: params.model,
+      request_id: params.requestId || null,
+      http_status: params.httpStatus ?? null,
+      latency_ms: Math.max(0, Math.round(params.latencyMs)),
+      ok: params.ok,
+      fallback_used: Boolean(params.fallbackUsed),
+      error_code: params.errorCode || null,
+      language_pair: params.languagePair || null,
+      meta: params.meta || {},
+    });
+    return;
+  }
+
+  const db = readLocalDb();
+  if (!db.sarvam_telemetry) db.sarvam_telemetry = [];
+  db.sarvam_telemetry.unshift({
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    capability: params.capability,
+    endpoint: params.endpoint,
+    model: params.model,
+    request_id: params.requestId || null,
+    http_status: params.httpStatus ?? null,
+    latency_ms: Math.max(0, Math.round(params.latencyMs)),
+    ok: params.ok,
+    fallback_used: Boolean(params.fallbackUsed),
+    error_code: params.errorCode || null,
+    language_pair: params.languagePair || null,
+    meta: params.meta || {},
+    created_at: new Date().toISOString(),
+  });
+  // Keep local JSON store compact (latest 300 entries)
+  if (db.sarvam_telemetry.length > 300) {
+    db.sarvam_telemetry = db.sarvam_telemetry.slice(0, 300);
+  }
+  writeLocalDb(db);
+}
+
+export async function listTelemetry(
+  workshopId: string,
+  limit = 100
+): Promise<SarvamTelemetryEntry[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("sarvam_telemetry")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error || !data) return [];
+    return data as SarvamTelemetryEntry[];
+  }
+  const db = readLocalDb();
+  return (db.sarvam_telemetry || [])
+    .filter((t) => t.workshop_id === workshopId)
+    .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Beta Tester Quality Feedback (human ratings tied to Sarvam request_ids)
+// ---------------------------------------------------------------------------
+export async function createBetaFeedback(params: {
+  workshopId: string;
+  userId: string;
+  userName: string;
+  capability: FeedbackCapability;
+  rating: 1 | -1;
+  tag?: string | null;
+  comment?: string | null;
+  model?: string | null;
+  requestId?: string | null;
+  repairCode?: string | null;
+}): Promise<BetaFeedbackEntry> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("beta_feedback")
+      .insert({
+        workshop_id: params.workshopId,
+        user_id: params.userId,
+        user_name: params.userName,
+        capability: params.capability,
+        rating: params.rating,
+        tag: params.tag || null,
+        comment: params.comment || null,
+        model: params.model || null,
+        request_id: params.requestId || null,
+        repair_code: params.repairCode || null,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as BetaFeedbackEntry;
+  }
+
+  const db = readLocalDb();
+  if (!db.beta_feedback) db.beta_feedback = [];
+  const entry: BetaFeedbackEntry = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    user_id: params.userId,
+    user_name: params.userName,
+    capability: params.capability,
+    rating: params.rating,
+    tag: params.tag || null,
+    comment: params.comment || null,
+    model: params.model || null,
+    request_id: params.requestId || null,
+    repair_code: params.repairCode || null,
+    created_at: new Date().toISOString(),
+  };
+  db.beta_feedback.unshift(entry);
+  writeLocalDb(db);
+  return entry;
+}
+
+export async function listBetaFeedback(
+  workshopId: string,
+  limit = 100
+): Promise<BetaFeedbackEntry[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("beta_feedback")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error || !data) return [];
+    return data as BetaFeedbackEntry[];
+  }
+  const db = readLocalDb();
+  return (db.beta_feedback || [])
+    .filter((f) => f.workshop_id === workshopId)
+    .slice(0, limit);
 }
 
 export type { UserRole };

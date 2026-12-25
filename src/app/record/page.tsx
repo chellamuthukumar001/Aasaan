@@ -11,6 +11,7 @@ import {
   Send,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { BetaFeedbackBar } from "@/components/BetaFeedbackBar";
 import { ConsentGate } from "@/components/ConsentGate";
 import {
   RepairExtractForm,
@@ -46,6 +47,10 @@ function RecordPageInner() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [extractWarning, setExtractWarning] = useState<string | null>(null);
+  const [extractMeta, setExtractMeta] = useState<{
+    requestId: string | null;
+    model: string | null;
+  }>({ requestId: null, model: null });
   const [draft, setDraft] = useState<DraftRepairFields | null>(null);
   const [savedRepair, setSavedRepair] = useState<RepairRecord | null>(null);
 
@@ -108,6 +113,10 @@ function RecordPageInner() {
     }
 
     if (data.warning) setExtractWarning(data.warning);
+    setExtractMeta({
+      requestId: data.request_id || null,
+      model: data.model || null,
+    });
     const ext = data.extraction;
     setDraft({
       machine_id: data.suggested_machine_id || machineId || "",
@@ -464,6 +473,12 @@ function RecordPageInner() {
               saving={saving}
               onSave={handleSave}
               onCancel={() => setStep("capture")}
+            />
+            <BetaFeedbackBar
+              capability="extract"
+              model={extractMeta.model}
+              requestId={extractMeta.requestId}
+              label="Beta test: rate Saaras + Sarvam-105B extraction"
             />
           </div>
         )}
