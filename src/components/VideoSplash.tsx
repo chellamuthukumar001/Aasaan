@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const VIDEO_URL = "/aasaan-loading.mp4?v=5";
-const POSTER_URL = "/aasaan-loading-poster.png?v=5";
+const VIDEO_URL = "/aasaan-loading.mp4?v=6";
+const POSTER_URL = "/aasaan-loading-poster.png?v=6";
 
 /**
  * Full-screen 5-second pure-white launch splash playing `public/aasaan-loading.mp4`
@@ -80,13 +80,16 @@ export function VideoSplash() {
         onError={dismiss}
         className="h-auto w-[min(92vw,540px)] max-h-[86vh] object-contain"
       />
+      <div className="mt-1 text-center text-base font-extrabold tracking-wide text-[#141845]">
+        ஆசான் · आसान
+      </div>
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           dismiss();
         }}
-        className="mt-4 rounded-full border border-[#141845]/15 bg-[#f6f5f1] px-4 py-1.5 text-[11px] font-bold tracking-wider text-[#141845]/70 transition hover:bg-[#141845] hover:text-white"
+        className="mt-3 rounded-full border border-[#141845]/15 bg-[#f6f5f1] px-4 py-1.5 text-[11px] font-bold tracking-wider text-[#141845]/70 transition hover:bg-[#141845] hover:text-white"
       >
         Skip Intro
       </button>
