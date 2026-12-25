@@ -20,9 +20,12 @@ import type {
   RepairRecord,
   RepairTranslation,
   SarvamTelemetryEntry,
+  SparePartRecord,
   TelemetryCapability,
+  TrainingAttempt,
   UserRecord,
   Workshop,
+  WorkshopSettings,
 } from "./types";
 
 interface LocalDbShape {
@@ -34,6 +37,9 @@ interface LocalDbShape {
   open_faults: OpenFault[];
   sarvam_telemetry?: SarvamTelemetryEntry[];
   beta_feedback?: BetaFeedbackEntry[];
+  workshop_settings?: WorkshopSettings[];
+  spare_parts?: SparePartRecord[];
+  training_attempts?: TrainingAttempt[];
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
@@ -286,6 +292,62 @@ function buildInitialSeed(): LocalDbShape {
     open_faults: [],
     sarvam_telemetry: [],
     beta_feedback: [],
+    workshop_settings: [
+      {
+        workshop_id: DEMO_IDS.wsShakti,
+        downtime_rate_per_hour: 1800,
+        currency_symbol: "₹",
+        updated_at: now,
+      },
+      {
+        workshop_id: DEMO_IDS.wsVinayaka,
+        downtime_rate_per_hour: 2200,
+        currency_symbol: "₹",
+        updated_at: now,
+      },
+    ],
+    spare_parts: [
+      {
+        id: "11111111-1111-4111-8111-555555555501",
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "6205 Bearing",
+        normalized_name: "6205 bearing",
+        sku: "SKF-6205-2RS",
+        in_stock: true,
+        quantity: 6,
+        min_stock: 2,
+        unit_cost: 340,
+        notes: "Shelf A2 · Spindle spares",
+        updated_at: now,
+      },
+      {
+        id: "11111111-1111-4111-8111-555555555502",
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Coolant Filter",
+        normalized_name: "coolant filter",
+        sku: "FLT-CN-12",
+        in_stock: false,
+        quantity: 0,
+        min_stock: 2,
+        unit_cost: 650,
+        notes: "Reorder placed — supplier Coimbatore",
+        updated_at: now,
+      },
+      {
+        id: "11111111-1111-4111-8111-555555555503",
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Relay Contact",
+        normalized_name: "relay contact",
+        sku: "RLY-LNT-24",
+        in_stock: true,
+        quantity: 4,
+        min_stock: 1,
+        unit_cost: 480,
+        notes: "Electrical cabinet bin 3",
+        updated_at: now,
+      },
+    ],
+    training_attempts: [],
   };
 }
 
@@ -1055,6 +1117,245 @@ export async function listBetaFeedback(
   const db = readLocalDb();
   return (db.beta_feedback || [])
     .filter((f) => f.workshop_id === workshopId)
+    .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Workshop Settings (Downtime Hourly Rate)
+// Gracefully falls back to local JSON if migration-v2.sql isn't run yet.
+// ---------------------------------------------------------------------------
+export async function getWorkshopSettings(
+  workshopId: string
+): Promise<WorkshopSettings> {
+  const fallbackDefault: WorkshopSettings = {
+    workshop_id: workshopId,
+    downtime_rate_per_hour: 1500,
+    currency_symbol: "₹",
+    updated_at: new Date().toISOString(),
+  };
+
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("workshop_settings")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .maybeSingle();
+    if (!error && data) return data as WorkshopSettings;
+    if (!error && !data) return fallbackDefault;
+  }
+
+  const db = readLocalDb();
+  return (
+    (db.workshop_settings || []).find((s) => s.workshop_id === workshopId) ||
+    fallbackDefault
+  );
+}
+
+export async function upsertWorkshopSettings(params: {
+  workshopId: string;
+  downtimeRatePerHour: number;
+  currencySymbol: string;
+  updatedBy: string;
+}): Promise<WorkshopSettings> {
+  const now = new Date().toISOString();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("workshop_settings")
+      .upsert(
+        {
+          workshop_id: params.workshopId,
+          downtime_rate_per_hour: params.downtimeRatePerHour,
+          currency_symbol: params.currencySymbol,
+          updated_by: params.updatedBy,
+          updated_at: now,
+        },
+        { onConflict: "workshop_id" }
+      )
+      .select("*")
+      .single();
+    if (!error && data) return data as WorkshopSettings;
+  }
+
+  const db = readLocalDb();
+  if (!db.workshop_settings) db.workshop_settings = [];
+  const next: WorkshopSettings = {
+    workshop_id: params.workshopId,
+    downtime_rate_per_hour: params.downtimeRatePerHour,
+    currency_symbol: params.currencySymbol,
+    updated_at: now,
+  };
+  const idx = db.workshop_settings.findIndex(
+    (s) => s.workshop_id === params.workshopId
+  );
+  if (idx >= 0) db.workshop_settings[idx] = next;
+  else db.workshop_settings.push(next);
+  writeLocalDb(db);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Spare Parts Inventory (strictly workshop-scoped)
+// ---------------------------------------------------------------------------
+export async function listSpareParts(
+  workshopId: string
+): Promise<SparePartRecord[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("spare_parts")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("name", { ascending: true });
+    if (!error && data) return data as SparePartRecord[];
+  }
+  const db = readLocalDb();
+  return (db.spare_parts || []).filter((p) => p.workshop_id === workshopId);
+}
+
+export async function upsertSparePart(params: {
+  workshopId: string;
+  name: string;
+  sku?: string | null;
+  inStock: boolean;
+  quantity: number;
+  minStock: number;
+  unitCost?: number | null;
+  notes?: string | null;
+}): Promise<SparePartRecord> {
+  const norm = params.name.trim().toLowerCase().replace(/\s+/g, " ");
+  const now = new Date().toISOString();
+
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("spare_parts")
+      .upsert(
+        {
+          workshop_id: params.workshopId,
+          name: params.name.trim(),
+          normalized_name: norm,
+          sku: params.sku || null,
+          in_stock: params.inStock,
+          quantity: params.quantity,
+          min_stock: params.minStock,
+          unit_cost: params.unitCost ?? null,
+          notes: params.notes || null,
+          updated_at: now,
+        },
+        { onConflict: "workshop_id,normalized_name" }
+      )
+      .select("*")
+      .single();
+    if (!error && data) return data as SparePartRecord;
+  }
+
+  const db = readLocalDb();
+  if (!db.spare_parts) db.spare_parts = [];
+  const idx = db.spare_parts.findIndex(
+    (p) => p.workshop_id === params.workshopId && p.normalized_name === norm
+  );
+  const record: SparePartRecord = {
+    id: idx >= 0 ? db.spare_parts[idx].id : crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    name: params.name.trim(),
+    normalized_name: norm,
+    sku: params.sku || null,
+    in_stock: params.inStock,
+    quantity: params.quantity,
+    min_stock: params.minStock,
+    unit_cost: params.unitCost ?? null,
+    notes: params.notes || null,
+    updated_at: now,
+  };
+  if (idx >= 0) db.spare_parts[idx] = record;
+  else db.spare_parts.push(record);
+  writeLocalDb(db);
+  return record;
+}
+
+// ---------------------------------------------------------------------------
+// Training Mode Attempts (strictly workshop-scoped)
+// ---------------------------------------------------------------------------
+export async function createTrainingAttempt(params: {
+  workshopId: string;
+  userId: string;
+  userName: string;
+  repairId: string;
+  recordCode: string;
+  language: string;
+  workerAnswer: string;
+  score: number;
+  safetyMentioned: boolean;
+  matchedPoints: string[];
+  missedPoints: string[];
+  coachFeedback: string;
+}): Promise<TrainingAttempt> {
+  const now = new Date().toISOString();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("training_attempts")
+      .insert({
+        workshop_id: params.workshopId,
+        user_id: params.userId,
+        user_name: params.userName,
+        repair_id: params.repairId,
+        record_code: params.recordCode,
+        language: params.language,
+        worker_answer: params.workerAnswer,
+        score: params.score,
+        safety_mentioned: params.safetyMentioned,
+        matched_points: params.matchedPoints,
+        missed_points: params.missedPoints,
+        coach_feedback: params.coachFeedback,
+      })
+      .select("*")
+      .single();
+    if (!error && data) return data as TrainingAttempt;
+  }
+
+  const db = readLocalDb();
+  if (!db.training_attempts) db.training_attempts = [];
+  const entry: TrainingAttempt = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    user_id: params.userId,
+    user_name: params.userName,
+    repair_id: params.repairId,
+    record_code: params.recordCode,
+    language: params.language,
+    worker_answer: params.workerAnswer,
+    score: params.score,
+    safety_mentioned: params.safetyMentioned,
+    matched_points: params.matchedPoints,
+    missed_points: params.missedPoints,
+    coach_feedback: params.coachFeedback,
+    created_at: now,
+  };
+  db.training_attempts.unshift(entry);
+  writeLocalDb(db);
+  return entry;
+}
+
+export async function listTrainingAttempts(
+  workshopId: string,
+  limit = 30
+): Promise<TrainingAttempt[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("training_attempts")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (!error && data) return data as TrainingAttempt[];
+  }
+  const db = readLocalDb();
+  return (db.training_attempts || [])
+    .filter((t) => t.workshop_id === workshopId)
     .slice(0, limit);
 }
 

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
+import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
 import type { LangCode } from "@/lib/languages";
 import type { CapabilitySummary } from "@/lib/telemetry";
@@ -118,11 +119,7 @@ export default function BetaLabPage() {
   };
 
   if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-      </div>
-    );
+    return <VideoLoader label="Opening Sarvam Beta Lab…" />;
   }
 
   if (user.role === "worker") {

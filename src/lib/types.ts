@@ -144,3 +144,74 @@ export interface BetaFeedbackEntry {
   repair_code: string | null;
   created_at: string;
 }
+
+export interface WorkshopSettings {
+  workshop_id: string;
+  downtime_rate_per_hour: number;
+  currency_symbol: string;
+  updated_at: string;
+}
+
+export interface SparePartRecord {
+  id: string;
+  workshop_id: string;
+  name: string;
+  normalized_name: string;
+  sku: string | null;
+  in_stock: boolean;
+  quantity: number;
+  min_stock: number;
+  unit_cost: number | null;
+  notes: string | null;
+  used_count?: number;
+  machines_used?: string[];
+  last_used_at?: string | null;
+  updated_at: string;
+}
+
+export interface TrainingAttempt {
+  id: string;
+  workshop_id: string;
+  user_id: string;
+  user_name: string;
+  repair_id: string;
+  record_code: string;
+  language: string;
+  worker_answer: string;
+  score: number;
+  safety_mentioned: boolean;
+  matched_points: string[];
+  missed_points: string[];
+  coach_feedback: string;
+  created_at: string;
+}
+
+export interface RepeatFaultAlert {
+  machine_id: string;
+  machine_name: string;
+  qr_id: string;
+  fault_label: string;
+  occurrences_30d: number;
+  record_codes: string[];
+  latest_at: string;
+}
+
+export interface ExpertGapItem {
+  machine_id: string;
+  machine_name: string;
+  qr_id: string;
+  repair_count: number;
+  unique_technicians: number;
+  sole_expert: string | null;
+  technicians: Array<{ name: string; count: number }>;
+  risk_level: "critical" | "no_data" | "healthy";
+}
+
+export interface DowntimeCostItem {
+  machine_id: string;
+  machine_name: string;
+  qr_id: string;
+  repair_count: number;
+  total_minutes: number;
+  estimated_cost: number;
+}

@@ -5,6 +5,7 @@ import { Loader2, Plus, Printer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MachineQrCard } from "@/components/MachineQrCard";
 import { useSessionLang } from "@/components/useSessionLang";
+import { VideoLoader } from "@/components/VideoSplash";
 import { getLangConfig } from "@/lib/languages";
 import type { Machine } from "@/lib/types";
 
@@ -74,11 +75,7 @@ export default function MachinesPage() {
   };
 
   if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-      </div>
-    );
+    return <VideoLoader label="Loading machines & QR codes…" />;
   }
 
   return (

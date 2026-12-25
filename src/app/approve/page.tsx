@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
+import { VideoLoader } from "@/components/VideoSplash";
 import { getLangConfig } from "@/lib/languages";
 import type { OpenFault, RepairRecord } from "@/lib/types";
 
@@ -94,11 +95,7 @@ function ApprovePageInner() {
   };
 
   if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-      </div>
-    );
+    return <VideoLoader label="Loading approval queue…" />;
   }
 
   const approved = repairs.filter((r) => r.status === "approved");

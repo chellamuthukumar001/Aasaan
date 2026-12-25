@@ -119,3 +119,32 @@ export const BetaFeedbackSchema = z.object({
   request_id: z.string().trim().max(120).nullable().optional(),
   repair_code: z.string().trim().max(40).nullable().optional(),
 });
+
+export const UpdateWorkshopSettingsSchema = z.object({
+  downtime_rate_per_hour: z.number().finite().min(0).max(1000000),
+  currency_symbol: z.string().trim().min(1).max(4).default("₹"),
+});
+
+export const UpsertSparePartSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  sku: z.string().trim().max(60).nullable().optional(),
+  in_stock: z.boolean(),
+  quantity: z.number().int().min(0).max(100000).default(1),
+  min_stock: z.number().int().min(0).max(10000).default(1),
+  unit_cost: z.number().finite().min(0).max(10000000).nullable().optional(),
+  notes: z.string().trim().max(300).nullable().optional(),
+});
+
+export const TrainingEvaluateSchema = z.object({
+  repair_id: z.string().min(1),
+  worker_answer: z.string().trim().min(3).max(1500),
+  language: LangCodeSchema.default("en-IN"),
+});
+
+export const TrainingEvalOutputSchema = z.object({
+  score: z.number().finite().min(0).max(100).transform((n) => Math.round(n)),
+  safety_mentioned: z.boolean(),
+  matched_points: z.array(z.string().trim().min(1)).max(5).default([]),
+  missed_points: z.array(z.string().trim().min(1)).max(5).default([]),
+  coach_feedback: z.string().trim().min(1).max(500),
+});

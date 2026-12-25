@@ -19,6 +19,7 @@ import {
 } from "@/components/RepairAnswerCard";
 import { SafetyBanner } from "@/components/SafetyBanner";
 import { useSessionLang } from "@/components/useSessionLang";
+import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
 import { getLangConfig, isValidLang, type LangCode } from "@/lib/languages";
 import { clearClipOffline } from "@/lib/offline-queue";
@@ -182,11 +183,7 @@ function AskPageInner() {
   };
 
   if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-      </div>
-    );
+    return <VideoLoader label="Opening Ask Aasaan…" />;
   }
 
   return (

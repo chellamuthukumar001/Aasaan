@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { VideoSplash } from "@/components/VideoSplash";
 import "./globals.css";
 
 const inter = Inter({
@@ -9,16 +10,20 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Aasaan (ஆசான்) — Workshop Voice Knowledge",
+  title: "Aasaan (ஆசான்) — Workshop Voice Intelligence",
   description:
-    "Record workshop repairs in Tamil, Hindi, or English. Ask in your language and hear approved fixes instantly.",
+    "Record workshop repairs in Tamil, Hindi, or English. Ask in your language and hear approved fixes instantly with safety warnings and offline support.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.png",
+    apple: "/icon-512.png",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1e3a5f",
+  themeColor: "#141845",
 };
 
 export default function RootLayout({
@@ -28,7 +33,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen antialiased selection:bg-amber-200">
+      <body className="min-h-screen antialiased selection:bg-amber-200 selection:text-[#141845]">
+        <VideoSplash />
         {children}
       </body>
     </html>

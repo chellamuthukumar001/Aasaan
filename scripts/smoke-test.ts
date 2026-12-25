@@ -14,6 +14,12 @@ import {
   recordTelemetry,
 } from "../src/lib/db";
 import { MatchOutputSchema, RepairExtractionSchema } from "../src/lib/schemas";
+import {
+  computeDowntimeCosts,
+  computeExpertGaps,
+  computeRepeatFaultAlerts,
+  mergeSparePartsInventory,
+} from "../src/lib/analytics";
 import { summarizeTelemetry } from "../src/lib/telemetry";
 
 async function main() {
@@ -157,6 +163,63 @@ async function main() {
   ]);
   assert.equal(summary[0]?.avgLatencyMs, 700, "Avg latency must be 700ms");
   assert.equal(summary[0]?.fallbacks, 1, "Fallback count must be 1");
+
+  // 7. Analytics: repeat fault (>=3 in 30d), expert gap (sole tech), downtime cost, spare parts
+  const nowIso = new Date().toISOString();
+  const mockMachines = [
+    {
+      id: "m1",
+      workshop_id: "w1",
+      name: "CNC #1",
+      model_info: null,
+      location_bay: null,
+      qr_id: "CNC-01",
+      is_sample: true,
+      created_at: nowIso,
+    },
+  ];
+  const makeR = (id: string, code: string, mins: number, tech: string) => ({
+    id,
+    record_code: code,
+    workshop_id: "w1",
+    machine_id: "m1",
+    symptom: "Spindle noise overheating",
+    cause: null,
+    fix: "Replace bearing",
+    parts: ["6205 Bearing"],
+    downtime_minutes: mins,
+    language: "ta-IN",
+    transcript: "raw",
+    audio_path: null,
+    audio_mime: null,
+    technician_id: tech,
+    technician_name: tech,
+    status: "approved" as const,
+    reviewed_by: null,
+    reviewed_at: null,
+    review_note: null,
+    consent_given: true,
+    is_sample: true,
+    created_at: nowIso,
+  });
+  const mockRepairs = [
+    makeR("r1", "FIX-1", 30, "Murugan"),
+    makeR("r2", "FIX-2", 60, "Murugan"),
+    makeR("r3", "FIX-3", 30, "Murugan"),
+  ];
+  const repeats = computeRepeatFaultAlerts(mockMachines, mockRepairs);
+  assert.equal(repeats.length, 1, "Should flag 3 identical faults in 30 days");
+  assert.equal(repeats[0].occurrences_30d, 3);
+
+  const gaps = computeExpertGaps(mockMachines, mockRepairs);
+  assert.equal(gaps[0].risk_level, "critical", "Single tech must trigger critical gap");
+
+  const dt = computeDowntimeCosts(mockMachines, mockRepairs, 1500);
+  assert.equal(dt.totalMinutes, 120);
+  assert.equal(dt.totalCost, 3000, "2 hrs * 1500 = 3000");
+
+  const merged = mergeSparePartsInventory("w1", mockMachines, mockRepairs, []);
+  assert.equal(merged[0].used_count, 3, "Part used_count should aggregate to 3");
 
   console.log("✅ All Aasaan smoke tests passed!");
 }

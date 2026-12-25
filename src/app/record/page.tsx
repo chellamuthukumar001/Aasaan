@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  CloudOff,
   Loader2,
   RefreshCw,
   Send,
@@ -19,9 +20,10 @@ import {
 } from "@/components/RepairExtractForm";
 import { SafetyBanner } from "@/components/SafetyBanner";
 import { useSessionLang } from "@/components/useSessionLang";
+import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
 import { getLangConfig, isValidLang, type LangCode } from "@/lib/languages";
-import { clearClipOffline } from "@/lib/offline-queue";
+import { clearClipOffline, enqueueOfflineNote } from "@/lib/offline-queue";
 import type { Machine, RepairRecord } from "@/lib/types";
 
 type Step = "consent" | "capture" | "typed" | "review" | "saved";
@@ -53,6 +55,7 @@ function RecordPageInner() {
   }>({ requestId: null, model: null });
   const [draft, setDraft] = useState<DraftRepairFields | null>(null);
   const [savedRepair, setSavedRepair] = useState<RepairRecord | null>(null);
+  const [savedOfflineNotice, setSavedOfflineNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -265,12 +268,28 @@ function RecordPageInner() {
     }
   };
 
-  if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-      </div>
+  const handleSaveOffline = async () => {
+    if (!clip || !machineId) return;
+    const machine = machines.find((m) => m.id === machineId);
+    await enqueueOfflineNote({
+      blob: clip.blob,
+      mimeType: clip.mimeType,
+      durationSec: clip.durationSec,
+      machineId,
+      machineName: machine?.name || "Machine",
+      language: speakLang,
+      consentGiven: true,
+    });
+    await clearClipOffline("record-draft");
+    setClip(null);
+    setErrorMsg(null);
+    setSavedOfflineNotice(
+      "Voice note saved offline on this device! Process it anytime from Offline Queue."
     );
+  };
+
+  if (loading || !user) {
+    return <VideoLoader label="Opening recorder…" />;
   }
 
   if (user.role === "worker") {
@@ -387,27 +406,36 @@ function RecordPageInner() {
                   onTypeInstead={() => setStep("typed")}
                 />
 
+                {savedOfflineNotice && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950">
+                    <span>{savedOfflineNotice}</span>
+                    <Link href="/offline" className="shrink-0 underline">
+                      Open Queue
+                    </Link>
+                  </div>
+                )}
+
                 {clip && (
-                  <div className="flex gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       disabled={processing}
                       onClick={handleProcessAudio}
-                      className="flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1e3a5f] px-4 text-base font-extrabold text-white shadow-sm hover:bg-[#152b47] disabled:opacity-60"
+                      className="col-span-2 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#141845] px-4 text-base font-black text-white shadow-md hover:bg-[#0e1138] disabled:opacity-60"
                     >
                       {processing ? (
                         <>
-                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <Loader2 className="h-5 w-5 animate-spin text-[#f5820d]" />
                           Transcribing & Extracting…
                         </>
                       ) : errorMsg ? (
                         <>
-                          <RefreshCw className="h-5 w-5" />
+                          <RefreshCw className="h-5 w-5 text-[#f5820d]" />
                           {cfg.ui.retryUpload}
                         </>
                       ) : (
                         <>
-                          <Send className="h-5 w-5" />
+                          <Send className="h-5 w-5 text-[#f5820d]" />
                           Extract Repair Details
                         </>
                       )}
@@ -415,10 +443,19 @@ function RecordPageInner() {
                     <button
                       type="button"
                       disabled={processing}
-                      onClick={() => setStep("typed")}
-                      className="min-h-[54px] rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700"
+                      onClick={handleSaveOffline}
+                      className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-extrabold text-amber-950"
                     >
-                      Type
+                      <CloudOff className="h-4 w-4 text-[#f5820d]" />
+                      Save Offline
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processing}
+                      onClick={() => setStep("typed")}
+                      className="min-h-[46px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-extrabold text-slate-700"
+                    >
+                      Type Instead
                     </button>
                   </div>
                 )}

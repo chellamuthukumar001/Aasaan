@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f7f6f2;
+  --bg: #f6f5f1;
   --surface: #ffffff;
-  --ink: #121619;
-  --muted: #5b6470;
-  --brand: #1e3a5f;
-  --brand-hover: #152b47;
+  --ink: #10132a;
+  --muted: #5a6075;
+  --brand: #141845;
+  --brand-hover: #0e1138;
+  --accent: #f5820d;
+  --accent-soft: #fff4e6;
   --safety-bg: #fff7ed;
   --safety-border: #ea580c;
   --safety-text: #9a3412;
@@ -14,15 +16,75 @@
 
 body {
   background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 12% -5%, rgba(245, 130, 13, 0.09), transparent 36%),
+    radial-gradient(circle at 90% 0%, rgba(20, 24, 69, 0.08), transparent 38%);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-inter), "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
+}
+
+.card-elevated {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(20, 24, 69, 0.08);
+  box-shadow:
+    0 1px 2px rgba(16, 19, 42, 0.04),
+    0 10px 28px -12px rgba(16, 19, 42, 0.12);
+}
+
+.hero-brand {
+  background: linear-gradient(140deg, #1b2059 0%, #141845 55%, #0d1030 100%);
+}
+
+.hero-accent {
+  background: linear-gradient(135deg, #065f46 0%, #047857 55%, #059669 100%);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+.record-pulse::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  background: rgba(220, 38, 38, 0.35);
+  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
 /* Smooth print styles for shop-floor QR stickers */
 @media print {
   body {
     background: #ffffff !important;
+    background-image: none !important;
   }
   .no-print {
     display: none !important;
@@ -35,31 +97,7 @@ body {
   }
   .qr-card {
     break-inside: avoid;
-    border: 2px solid #121619 !important;
+    border: 2px solid #141845 !important;
     box-shadow: none !important;
   }
-}
-
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  70% {
-    transform: scale(1.18);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.18);
-    opacity: 0;
-  }
-}
-
-.record-pulse::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border-radius: 9999px;
-  background: rgba(220, 38, 38, 0.35);
-  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }

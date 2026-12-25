@@ -4,7 +4,15 @@
   "description": "Save and share workshop repair knowledge by voice across Tamil, Hindi, and English.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f6f2",
-  "theme_color": "#1e3a5f",
-  "orientation": "portrait"
+  "background_color": "#0e1138",
+  "theme_color": "#141845",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

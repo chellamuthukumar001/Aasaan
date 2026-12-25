@@ -18,6 +18,7 @@ import {
 import {
   MatchOutputSchema,
   RepairExtractionSchema,
+  TrainingEvalOutputSchema,
   type MatchOutput,
   type RepairExtraction,
 } from "./schemas";
@@ -939,4 +940,79 @@ export async function synthesizeWithBulbul(params: {
     );
     return await attemptSynthesize("bulbul:v3", "shubh", true);
   }
+}
+
+// ---------------------------------------------------------------------------
+// 7. Training Mode Evaluator — Sarvam 105B (strictly grounded in 1 repair)
+// ---------------------------------------------------------------------------
+export async function evaluateTrainingAnswer(params: {
+  machineName: string;
+  symptom: string | null;
+  cause: string | null;
+  fix: string | null;
+  parts: string[];
+  workerAnswer: string;
+  language: string;
+  onTelemetry?: TelemetryCallback;
+}): Promise<{
+  score: number;
+  safety_mentioned: boolean;
+  matched_points: string[];
+  missed_points: string[];
+  coach_feedback: string;
+  requestId: string | null;
+}> {
+  const systemPrompt = [
+    "You are Aasaan's workshop training coach.",
+    "Evaluate what a new worker said they would check FIRST for a past approved fault.",
+    "Compare ONLY against the provided approved technician record. NEVER invent new repair steps.",
+    "Always reward mentioning power isolation / safety lockout first.",
+    "Return ONLY a single JSON object with keys:",
+    "- score (integer 0 to 100)",
+    "- safety_mentioned (boolean — true if worker mentioned power off / isolate power / lockout / pressure release)",
+    "- matched_points (array of up to 4 short strings the worker got right)",
+    "- missed_points (array of up to 4 short strings from the approved record they missed)",
+    "- coach_feedback (short encouraging feedback in English, max 2 sentences, referencing only the approved record)",
+  ].join("\n");
+
+  const userPrompt = [
+    `Machine: ${params.machineName}`,
+    `Approved symptom: ${params.symptom || "n/a"}`,
+    `Approved cause: ${params.cause || "n/a"}`,
+    `Approved fix: ${params.fix || "n/a"}`,
+    `Approved parts: ${params.parts.join(", ") || "none"}`,
+    ``,
+    `Trainee answer (${params.language}):`,
+    params.workerAnswer,
+    ``,
+    `Evaluate the trainee answer against the approved record and return JSON now.`,
+  ].join("\n");
+
+  const { content, requestId } = await sarvamChatJson({
+    system: systemPrompt,
+    user: userPrompt,
+    temperature: 0,
+    maxTokens: 450,
+    capability: "match",
+    languagePair: params.language,
+    meta: { feature: "training_eval" },
+    onTelemetry: params.onTelemetry,
+  });
+
+  const parsedJson = safeJsonFromText(content);
+  const validated = TrainingEvalOutputSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    return {
+      score: 50,
+      safety_mentioned: /power|off|isolate|electric|बिजली|மின்சாரம்/i.test(
+        params.workerAnswer
+      ),
+      matched_points: [],
+      missed_points: ["Compare your steps with the approved technician fix below."],
+      coach_feedback:
+        "Good attempt. Review the approved steps below and always isolate power before inspecting.",
+      requestId,
+    };
+  }
+  return { ...validated.data, requestId };
 }
