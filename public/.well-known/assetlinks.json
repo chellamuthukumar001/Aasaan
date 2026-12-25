@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.aasaan_tan.twa",
+        "sha256_cert_fingerprints": ["02:46:63:11:D3:E5:45:50:C0:2A:C4:39:B2:E8:39:75:16:DD:C2:B0:5E:DF:9E:2B:43:46:9E:4E:F9:72:C8:CA"]
+      }
+    }]
