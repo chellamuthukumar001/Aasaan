@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const VIDEO_URL = "/aasaan-loading.mp4?v=4";
-const POSTER_URL = "/aasaan-loading-poster.png?v=4";
+const VIDEO_URL = "/aasaan-loading.mp4?v=5";
+const POSTER_URL = "/aasaan-loading-poster.png?v=5";
 
 /**
- * Full-screen 6-second cinematic launch splash playing `public/aasaan-loading.mp4`
- * (180 frames, 30 fps, 6.00 s).
+ * Full-screen 5-second pure-white launch splash playing `public/aasaan-loading.mp4`
+ * (150 frames, 30 fps, 5.00 s).
  *
  * Lives in `RootLayout`, so in Next.js App Router:
- * - Plays immediately on every full app open / browser refresh (zero flash).
- * - Never replays when navigating between pages with `<Link>` / bottom nav.
- * - Dismisses cleanly when the full 6 s video ends (`onEnded`), or on tap/click.
+ * - Plays immediately on every full app open / browser refresh on seamless white.
+ * - Never replays during client-side `<Link>` / bottom-nav tab switches.
+ * - Dismisses when the full 5 s video ends (`onEnded`), or on tap/click.
  */
 export function VideoSplash() {
   const [visible, setVisible] = useState(true);
@@ -41,13 +41,13 @@ export function VideoSplash() {
       const playPromise = vid.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(() => {
-          // If autoplay is blocked by browser policy, still let poster show briefly
+          // Poster remains visible cleanly until safety cap
         });
       }
     }
 
-    // Safety cap (8.5s) in case a browser blocks autoplay completely
-    timerRef.current = setTimeout(dismiss, 8500);
+    // Safety cap (7.5s) only if a browser blocks autoplay completely
+    timerRef.current = setTimeout(dismiss, 7500);
 
     return () => {
       if (timerRef.current) {
@@ -64,7 +64,7 @@ export function VideoSplash() {
       onClick={dismiss}
       role="status"
       aria-label="Loading Aasaan"
-      className={`fixed inset-0 z-[9999] flex cursor-pointer flex-col items-center justify-center bg-[#090b24] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[9999] flex cursor-pointer flex-col items-center justify-center bg-white transition-opacity duration-500 ${
         fading ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
@@ -78,7 +78,7 @@ export function VideoSplash() {
         preload="auto"
         onEnded={dismiss}
         onError={dismiss}
-        className="h-auto w-[min(92vw,540px)] max-h-[86vh] rounded-3xl object-contain shadow-2xl"
+        className="h-auto w-[min(92vw,540px)] max-h-[86vh] object-contain"
       />
       <button
         type="button"
@@ -86,7 +86,7 @@ export function VideoSplash() {
           e.stopPropagation();
           dismiss();
         }}
-        className="mt-4 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[11px] font-bold tracking-wider text-white/80 backdrop-blur transition hover:bg-white/20"
+        className="mt-4 rounded-full border border-[#141845]/15 bg-[#f6f5f1] px-4 py-1.5 text-[11px] font-bold tracking-wider text-[#141845]/70 transition hover:bg-[#141845] hover:text-white"
       >
         Skip Intro
       </button>
@@ -95,12 +95,12 @@ export function VideoSplash() {
 }
 
 /**
- * Reusable compact video loader for screen transitions / data fetches.
+ * Reusable compact white-studio video loader for screen transitions.
  */
 export function VideoLoader({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 px-6">
-      <div className="overflow-hidden rounded-3xl bg-[#090b24] shadow-2xl ring-2 ring-[#f5820d]/40">
+    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-white/80 px-6">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-[#141845]/10">
         <video
           src={VIDEO_URL}
           poster={POSTER_URL}
