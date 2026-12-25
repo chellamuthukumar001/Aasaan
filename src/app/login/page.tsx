@@ -144,7 +144,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => {
               try {
-                sessionStorage.removeItem("aasaan_splash_v2_seen");
+                sessionStorage.removeItem("aasaan_splash_v3_seen");
               } catch {
                 // ignore
               }

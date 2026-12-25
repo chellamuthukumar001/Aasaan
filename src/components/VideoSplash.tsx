@@ -1,44 +1,82 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-const SPLASH_KEY = "aasaan_splash_v2_seen";
+const SPLASH_KEY = "aasaan_splash_v3_seen";
+const VIDEO_URL = "/aasaan-loading.mp4?v=3";
+const POSTER_URL = "/aasaan-loading-poster.png?v=3";
 
 /**
  * Full-screen 6-second cinematic launch splash playing the custom rendered H.264
- * MP4 animation where each piece of the Aasaan logo assembles (Gopuram -> Gear
- * -> Speech Bubble & Voice Waveform -> Comet Wrench Swoosh -> Wordmark).
+ * MP4 animation (`public/aasaan-loading.mp4`, verified 180 frames / 30fps / 6.00s).
+ * Strict-Mode safe: never prematurely cancels on React dev double-mount, and
+ * dismisses via `onEnded` so the entire 6-second animation plays through cleanly.
  */
 export function VideoSplash() {
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const dismissedRef = useRef(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  const dismiss = useCallback(() => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
     try {
-      if (sessionStorage.getItem(SPLASH_KEY) === "1") return;
       sessionStorage.setItem(SPLASH_KEY, "1");
     } catch {
       // ignore
     }
-
-    const startTimer = setTimeout(() => setVisible(true), 0);
-    // Allow the full 6.0s video to play (also auto-dismisses onEnded)
-    const fadeTimer = setTimeout(() => setFading(true), 6100);
-    const hideTimer = setTimeout(() => setVisible(false), 6700);
-
-    return () => {
-      clearTimeout(startTimer);
-      clearTimeout(fadeTimer);
-      clearTimeout(hideTimer);
-    };
+    if (fallbackTimerRef.current) {
+      clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+    setFading(true);
+    setTimeout(() => setVisible(false), 450);
   }, []);
 
-  if (!visible) return null;
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(SPLASH_KEY) === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) return;
 
-  const dismiss = () => {
-    setFading(true);
-    setTimeout(() => setVisible(false), 420);
-  };
+    // Show splash cleanly; do NOT set sessionStorage until playback finishes/skips
+    // so React Strict Mode double-mount in dev never swallows the splash.
+    const showId = setTimeout(() => {
+      dismissedRef.current = false;
+      setFading(false);
+      setVisible(true);
+    }, 0);
+
+    // Safety cap (8.5s) in case a browser blocks autoplay completely
+    fallbackTimerRef.current = setTimeout(dismiss, 8500);
+
+    return () => {
+      clearTimeout(showId);
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    };
+  }, [dismiss]);
+
+  useEffect(() => {
+    if (!visible || !videoRef.current) return;
+    const vid = videoRef.current;
+    vid.currentTime = 0;
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        // Fallback auto-dismiss if browser strictly blocks autoplay
+      });
+    }
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
     <div
@@ -50,8 +88,9 @@ export function VideoSplash() {
       }`}
     >
       <video
-        src="/aasaan-loading.mp4?v=2"
-        poster="/aasaan-loading-poster.png?v=2"
+        ref={videoRef}
+        src={VIDEO_URL}
+        poster={POSTER_URL}
         autoPlay
         muted
         playsInline
@@ -74,8 +113,8 @@ export function VideoLoader({ label = "Loading…" }: { label?: string }) {
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 px-6">
       <div className="overflow-hidden rounded-3xl bg-[#090b24] shadow-2xl ring-2 ring-[#f5820d]/40">
         <video
-          src="/aasaan-loading.mp4?v=2"
-          poster="/aasaan-loading-poster.png?v=2"
+          src={VIDEO_URL}
+          poster={POSTER_URL}
           autoPlay
           loop
           muted
