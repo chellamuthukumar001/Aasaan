@@ -1,0 +1,10 @@
+{
+  "name": "Aasaan (ஆசான்) — Workshop Voice Knowledge Bank",
+  "short_name": "Aasaan",
+  "description": "Save and share workshop repair knowledge by voice across Tamil, Hindi, and English.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f6f2",
+  "theme_color": "#1e3a5f",
+  "orientation": "portrait"
+}

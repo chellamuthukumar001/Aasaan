@@ -1,0 +1,98 @@
+import type { LangCode } from "./languages";
+import type { RepairStatus, UserRole } from "./schemas";
+
+export interface Workshop {
+  id: string;
+  code: string;
+  name: string;
+  location: string | null;
+  is_sample: boolean;
+  created_at: string;
+}
+
+export interface UserRecord {
+  id: string;
+  workshop_id: string;
+  name: string;
+  role: UserRole;
+  pin_hash: string;
+  preferred_lang: LangCode;
+  is_sample: boolean;
+  created_at: string;
+}
+
+export interface SessionUser {
+  userId: string;
+  workshopId: string;
+  workshopCode: string;
+  workshopName: string;
+  name: string;
+  role: UserRole;
+  preferredLang: LangCode;
+}
+
+export interface Machine {
+  id: string;
+  workshop_id: string;
+  name: string;
+  model_info: string | null;
+  location_bay: string | null;
+  qr_id: string;
+  is_sample: boolean;
+  created_at: string;
+}
+
+export interface RepairRecord {
+  id: string;
+  record_code: string;
+  workshop_id: string;
+  machine_id: string;
+  machine_name?: string;
+  symptom: string | null;
+  cause: string | null;
+  fix: string | null;
+  parts: string[];
+  downtime_minutes: number | null;
+  language: string;
+  transcript: string;
+  audio_path: string | null;
+  audio_mime: string | null;
+  technician_id: string;
+  technician_name: string;
+  status: RepairStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  consent_given: boolean;
+  is_sample: boolean;
+  created_at: string;
+}
+
+export interface RepairTranslation {
+  id: string;
+  repair_id: string;
+  workshop_id: string;
+  target_lang: LangCode;
+  symptom_tx: string | null;
+  cause_tx: string | null;
+  fix_tx: string | null;
+  parts_tx: string | null;
+  safety_tx: string;
+  tts_audio_path: string | null;
+  tts_audio_mime: string | null;
+  created_at: string;
+}
+
+export interface OpenFault {
+  id: string;
+  workshop_id: string;
+  machine_id: string;
+  machine_name?: string;
+  reported_by: string;
+  reporter_name: string;
+  language: LangCode;
+  query_text: string;
+  status: "open" | "resolved";
+  resolved_repair_id: string | null;
+  created_at: string;
+}

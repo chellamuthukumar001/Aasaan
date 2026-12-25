@@ -1,0 +1,892 @@
+// Database adapter for Aasaan.
+// - Production / when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set:
+//   uses Supabase Postgres with strict server-side workshop_id scoping.
+// - Local dev fallback (when Supabase env vars are omitted):
+//   uses a persistent JSON file at data/local-db.json seeded with clearly labelled SAMPLE DATA.
+
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { hashPin } from "./auth";
+import { env } from "./env";
+import type { LangCode } from "./languages";
+import type { RepairStatus, UserRole } from "./schemas";
+import type {
+  Machine,
+  OpenFault,
+  RepairRecord,
+  RepairTranslation,
+  UserRecord,
+  Workshop,
+} from "./types";
+
+interface LocalDbShape {
+  workshops: Workshop[];
+  users: UserRecord[];
+  machines: Machine[];
+  repairs: RepairRecord[];
+  repair_translations: RepairTranslation[];
+  open_faults: OpenFault[];
+}
+
+const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
+
+function getSupabase(): SupabaseClient {
+  return createClient(env.supabaseUrl(), env.supabaseServiceKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Seed data (clearly labelled SAMPLE DATA — includes 2 isolated workshops)
+// ---------------------------------------------------------------------------
+export const DEMO_IDS = {
+  wsShakti: "11111111-1111-4111-8111-111111111101",
+  wsVinayaka: "22222222-2222-4222-8222-222222222202",
+  uLakshmi: "11111111-1111-4111-8111-222222222201",
+  uMurugan: "11111111-1111-4111-8111-222222222202",
+  uRajesh: "11111111-1111-4111-8111-222222222203",
+  uSuresh: "22222222-2222-4222-8222-222222222201",
+  uAmit: "22222222-2222-4222-8222-222222222202",
+  mCnc: "11111111-1111-4111-8111-333333333301",
+  mLathe: "11111111-1111-4111-8111-333333333302",
+  mComp: "11111111-1111-4111-8111-333333333303",
+  mPress: "22222222-2222-4222-8222-333333333301",
+};
+
+function buildInitialSeed(): LocalDbShape {
+  const now = new Date().toISOString();
+  const earlier = new Date(Date.now() - 1000 * 60 * 60 * 26).toISOString();
+  const twoDaysAgo = new Date(Date.now() - 1000 * 60 * 60 * 50).toISOString();
+
+  return {
+    workshops: [
+      {
+        id: DEMO_IDS.wsShakti,
+        code: "SHK01",
+        name: "Shakti Precision Works (SAMPLE)",
+        location: "Coimbatore, TN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.wsVinayaka,
+        code: "VNK02",
+        name: "Vinayaka Auto Parts (SAMPLE)",
+        location: "Hosur, TN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+    ],
+    users: [
+      {
+        id: DEMO_IDS.uLakshmi,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Lakshmi (Owner)",
+        role: "owner",
+        pin_hash: hashPin("1111", "aasaan-seed-salt-1111"),
+        preferred_lang: "ta-IN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.uMurugan,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Murugan (Tech)",
+        role: "technician",
+        pin_hash: hashPin("2222", "aasaan-seed-salt-2222"),
+        preferred_lang: "ta-IN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.uRajesh,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Rajesh (Worker)",
+        role: "worker",
+        pin_hash: hashPin("3333", "aasaan-seed-salt-3333"),
+        preferred_lang: "hi-IN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.uSuresh,
+        workshop_id: DEMO_IDS.wsVinayaka,
+        name: "Suresh (Owner)",
+        role: "owner",
+        pin_hash: hashPin("4444", "aasaan-seed-salt-4444"),
+        preferred_lang: "en-IN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.uAmit,
+        workshop_id: DEMO_IDS.wsVinayaka,
+        name: "Amit (Worker)",
+        role: "worker",
+        pin_hash: hashPin("5555", "aasaan-seed-salt-5555"),
+        preferred_lang: "hi-IN",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+    ],
+    machines: [
+      {
+        id: DEMO_IDS.mCnc,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "CNC Spindle Mill #1",
+        model_info: "Jyoti PX-20",
+        location_bay: "Bay A",
+        qr_id: "SHK-CNC-01",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.mLathe,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Heavy Lathe #2",
+        model_info: "Kirloskar Turnmaster",
+        location_bay: "Bay B",
+        qr_id: "SHK-LAT-02",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.mComp,
+        workshop_id: DEMO_IDS.wsShakti,
+        name: "Air Compressor #3",
+        model_info: "ELGi EG-15",
+        location_bay: "Utility Room",
+        qr_id: "SHK-CMP-03",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: DEMO_IDS.mPress,
+        workshop_id: DEMO_IDS.wsVinayaka,
+        name: "Hydraulic Press #9",
+        model_info: "HMT 100T",
+        location_bay: "Bay 1",
+        qr_id: "VNK-PRS-09",
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+    ],
+    repairs: [
+      {
+        id: "11111111-1111-4111-8111-444444444401",
+        record_code: "FIX-1001",
+        workshop_id: DEMO_IDS.wsShakti,
+        machine_id: DEMO_IDS.mCnc,
+        symptom: "ஸ்பிண்டில் அதிக சத்தம் மற்றும் சூடாகிறது",
+        cause: "கூலன்ட் ஃபில்டர் அடைப்பால் பேரிங் சூடானது",
+        fix: "மின்சாரத்தை துண்டித்து, கூலன்ட் ஃபில்டரை சுத்தம் செய்து 6205 பேரிங்கை மாற்றி கிரீஸ் போடவும்.",
+        parts: ["6205 Bearing", "Coolant Filter"],
+        downtime_minutes: 45,
+        language: "ta-IN",
+        transcript:
+          "CNC Spindle Mill 1-ல அதிக சத்தம் வந்து சூடாச்சு. கூலன்ட் ஃபில்டர் அடைச்சு இருந்தது. பவர் ஆஃப் பண்ணி ஃபில்டர் கிளீன் பண்ணி, 6205 பேரிங் மாத்தி கிரீஸ் போட்டோம். 45 நிமிஷம் டவுன்டைம் ஆச்சு.",
+        audio_path: null,
+        audio_mime: null,
+        technician_id: DEMO_IDS.uMurugan,
+        technician_name: "Murugan (Tech)",
+        status: "approved",
+        reviewed_by: DEMO_IDS.uLakshmi,
+        reviewed_at: earlier,
+        review_note: "Verified on shift handover.",
+        consent_given: true,
+        is_sample: true,
+        created_at: twoDaysAgo,
+      },
+      {
+        id: "11111111-1111-4111-8111-444444444402",
+        record_code: "FIX-1002",
+        workshop_id: DEMO_IDS.wsShakti,
+        machine_id: DEMO_IDS.mLathe,
+        symptom: "லெத் சக் சுற்றாமல் MCB ட்ரிப் ஆகிறது",
+        cause: "கியர்பாக்ஸ் ஆயில் குறைவு மற்றும் ரிலே லூஸ் கனெக்ஷன்",
+        fix: "பவர் ஆஃப் செய்து MCB பேனலில் ரிலே ஸ்க்ரூவை இறுக்கி, கியர்பாக்ஸ் ஆயில் லெவலை டாப்-அப் செய்யவும்.",
+        parts: ["Relay Contact", "Gearbox Oil 68"],
+        downtime_minutes: 30,
+        language: "ta-IN",
+        transcript:
+          "Heavy Lathe 2-ல சக் சுத்தல, MCB ட்ரிப் ஆயிட்டே இருந்தது. செக் பண்ணா ரிலே கனெக்ஷன் லூசா இருந்துச்சு, கியர்பாக்ஸ் ஆயிலும் கம்மி. ரிலே டைட் பண்ணி ஆயில் ஊத்தினோம்.",
+        audio_path: null,
+        audio_mime: null,
+        technician_id: DEMO_IDS.uMurugan,
+        technician_name: "Murugan (Tech)",
+        status: "approved",
+        reviewed_by: DEMO_IDS.uLakshmi,
+        reviewed_at: earlier,
+        review_note: null,
+        consent_given: true,
+        is_sample: true,
+        created_at: earlier,
+      },
+      {
+        id: "11111111-1111-4111-8111-444444444403",
+        record_code: "FIX-1003",
+        workshop_id: DEMO_IDS.wsShakti,
+        machine_id: DEMO_IDS.mComp,
+        symptom: "கம்பிரசர் பிரஷர் ஏறவில்லை, காற்று லீக் சத்தம்",
+        cause: "இன்டேக் வால்வ் சீல் தேய்ந்துள்ளது",
+        fix: "டேங்க் பிரஷரை இறக்கிவிட்டு இன்டேக் வால்வ் சீலை மாற்றவும். பெல்ட் டென்ஷன் சரிபார்க்கவும்.",
+        parts: ["Intake Valve Seal"],
+        downtime_minutes: 25,
+        language: "ta-IN",
+        transcript:
+          "Air Compressor 3-ல பிரஷர் ஏறல, காத்து லீக் சத்தம். இன்டேக் வால்வ் சீல் போயிருச்சு. பிரஷர் ரிலீஸ் பண்ணி புது சீல் போட்டோம்.",
+        audio_path: null,
+        audio_mime: null,
+        technician_id: DEMO_IDS.uMurugan,
+        technician_name: "Murugan (Tech)",
+        status: "pending",
+        reviewed_by: null,
+        reviewed_at: null,
+        review_note: null,
+        consent_given: true,
+        is_sample: true,
+        created_at: now,
+      },
+      // Second workshop (VNK02) record — SHK01 must NEVER see this!
+      {
+        id: "22222222-2222-4222-8222-444444444401",
+        record_code: "FIX-2001",
+        workshop_id: DEMO_IDS.wsVinayaka,
+        machine_id: DEMO_IDS.mPress,
+        symptom: "Hydraulic ram drops slowly under load",
+        cause: "Worn piston O-ring seal in main cylinder",
+        fix: "Lock ram blocks, bleed hydraulic pressure, replace 90mm piston O-ring kit and refill ISO 46 oil.",
+        parts: ["90mm Piston O-ring Kit", "ISO 46 Oil"],
+        downtime_minutes: 90,
+        language: "en-IN",
+        transcript:
+          "Hydraulic press 9 ram was drifting down under load. Replaced the 90mm piston O-ring kit and topped up ISO 46 oil.",
+        audio_path: null,
+        audio_mime: null,
+        technician_id: DEMO_IDS.uSuresh,
+        technician_name: "Suresh (Owner)",
+        status: "approved",
+        reviewed_by: DEMO_IDS.uSuresh,
+        reviewed_at: earlier,
+        review_note: null,
+        consent_given: true,
+        is_sample: true,
+        created_at: earlier,
+      },
+    ],
+    repair_translations: [],
+    open_faults: [],
+  };
+}
+
+function readLocalDb(): LocalDbShape {
+  if (!fs.existsSync(LOCAL_DB_PATH)) {
+    fs.mkdirSync(path.dirname(LOCAL_DB_PATH), { recursive: true });
+    const seed = buildInitialSeed();
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(seed, null, 2), "utf8");
+    return seed;
+  }
+  const raw = fs.readFileSync(LOCAL_DB_PATH, "utf8");
+  return JSON.parse(raw) as LocalDbShape;
+}
+
+function writeLocalDb(db: LocalDbShape): void {
+  fs.mkdirSync(path.dirname(LOCAL_DB_PATH), { recursive: true });
+  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(db, null, 2), "utf8");
+}
+
+function makeRecordCode(): string {
+  const num = 3000 + crypto.randomInt(0, 6999);
+  return `FIX-${num}`;
+}
+
+export function getStorageModeLabel(): "supabase" | "local-dev" {
+  return env.isSupabaseConfigured() ? "supabase" : "local-dev";
+}
+
+// ---------------------------------------------------------------------------
+// Workshops & Users
+// ---------------------------------------------------------------------------
+export async function findWorkshopByCode(
+  code: string
+): Promise<Workshop | null> {
+  const upper = code.trim().toUpperCase();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("workshops")
+      .select("*")
+      .eq("code", upper)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as Workshop;
+  }
+  const db = readLocalDb();
+  return db.workshops.find((w) => w.code === upper) || null;
+}
+
+export async function listUsersInWorkshop(
+  workshopId: string
+): Promise<UserRecord[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("users")
+      .select("*")
+      .eq("workshop_id", workshopId);
+    if (error || !data) return [];
+    return data as UserRecord[];
+  }
+  const db = readLocalDb();
+  return db.users.filter((u) => u.workshop_id === workshopId);
+}
+
+// ---------------------------------------------------------------------------
+// Machines (strictly workshop-scoped)
+// ---------------------------------------------------------------------------
+export async function listMachines(workshopId: string): Promise<Machine[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("machines")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("name", { ascending: true });
+    if (error || !data) return [];
+    return data as Machine[];
+  }
+  const db = readLocalDb();
+  return db.machines
+    .filter((m) => m.workshop_id === workshopId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getMachineById(
+  workshopId: string,
+  machineId: string
+): Promise<Machine | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("machines")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .eq("id", machineId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as Machine;
+  }
+  const db = readLocalDb();
+  return (
+    db.machines.find(
+      (m) => m.workshop_id === workshopId && m.id === machineId
+    ) || null
+  );
+}
+
+export async function getMachineByQrId(
+  workshopId: string,
+  qrId: string
+): Promise<Machine | null> {
+  const upper = qrId.trim().toUpperCase();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("machines")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .eq("qr_id", upper)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as Machine;
+  }
+  const db = readLocalDb();
+  return (
+    db.machines.find(
+      (m) => m.workshop_id === workshopId && m.qr_id.toUpperCase() === upper
+    ) || null
+  );
+}
+
+export async function createMachine(params: {
+  workshopId: string;
+  workshopCode: string;
+  name: string;
+  modelInfo?: string | null;
+  locationBay?: string | null;
+  qrId?: string;
+}): Promise<Machine> {
+  const slug = params.name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "")
+    .slice(0, 3) || "MCH";
+  const generatedQr =
+    params.qrId ||
+    `${params.workshopCode.slice(0, 3)}-${slug}-${crypto.randomInt(10, 99)}`;
+
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("machines")
+      .insert({
+        workshop_id: params.workshopId,
+        name: params.name,
+        model_info: params.modelInfo || null,
+        location_bay: params.locationBay || null,
+        qr_id: generatedQr,
+        is_sample: false,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Machine;
+  }
+
+  const db = readLocalDb();
+  if (db.machines.some((m) => m.qr_id.toUpperCase() === generatedQr)) {
+    throw new Error(`QR ID "${generatedQr}" already exists.`);
+  }
+  const created: Machine = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    name: params.name,
+    model_info: params.modelInfo || null,
+    location_bay: params.locationBay || null,
+    qr_id: generatedQr,
+    is_sample: false,
+    created_at: new Date().toISOString(),
+  };
+  db.machines.push(created);
+  writeLocalDb(db);
+  return created;
+}
+
+// ---------------------------------------------------------------------------
+// Repairs (strictly workshop-scoped)
+// ---------------------------------------------------------------------------
+export async function createRepair(params: {
+  workshopId: string;
+  machineId: string;
+  symptom: string | null;
+  cause: string | null;
+  fix: string | null;
+  parts: string[];
+  downtimeMinutes: number | null;
+  language: LangCode;
+  transcript: string;
+  audioPath: string | null;
+  audioMime: string | null;
+  technicianId: string;
+  technicianName: string;
+  status: RepairStatus;
+  consentGiven: boolean;
+}): Promise<RepairRecord> {
+  const recordCode = makeRecordCode();
+
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repairs")
+      .insert({
+        record_code: recordCode,
+        workshop_id: params.workshopId,
+        machine_id: params.machineId,
+        symptom: params.symptom,
+        cause: params.cause,
+        fix: params.fix,
+        parts: params.parts,
+        downtime_minutes: params.downtimeMinutes,
+        language: params.language,
+        transcript: params.transcript,
+        audio_path: params.audioPath,
+        audio_mime: params.audioMime,
+        technician_id: params.technicianId,
+        technician_name: params.technicianName,
+        status: params.status,
+        consent_given: params.consentGiven,
+        is_sample: false,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as RepairRecord;
+  }
+
+  const db = readLocalDb();
+  const machine = db.machines.find(
+    (m) => m.id === params.machineId && m.workshop_id === params.workshopId
+  );
+  if (!machine) throw new Error("Machine not found in this workshop.");
+
+  const created: RepairRecord = {
+    id: crypto.randomUUID(),
+    record_code: recordCode,
+    workshop_id: params.workshopId,
+    machine_id: params.machineId,
+    machine_name: machine.name,
+    symptom: params.symptom,
+    cause: params.cause,
+    fix: params.fix,
+    parts: params.parts,
+    downtime_minutes: params.downtimeMinutes,
+    language: params.language,
+    transcript: params.transcript,
+    audio_path: params.audioPath,
+    audio_mime: params.audioMime,
+    technician_id: params.technicianId,
+    technician_name: params.technicianName,
+    status: params.status,
+    reviewed_by: null,
+    reviewed_at: null,
+    review_note: null,
+    consent_given: params.consentGiven,
+    is_sample: false,
+    created_at: new Date().toISOString(),
+  };
+  db.repairs.unshift(created);
+  writeLocalDb(db);
+  return created;
+}
+
+export async function listRepairs(params: {
+  workshopId: string;
+  machineId?: string;
+  status?: RepairStatus;
+}): Promise<RepairRecord[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    let q = sb
+      .from("repairs")
+      .select("*, machines(name)")
+      .eq("workshop_id", params.workshopId)
+      .order("created_at", { ascending: false });
+    if (params.machineId) q = q.eq("machine_id", params.machineId);
+    if (params.status) q = q.eq("status", params.status);
+    const { data, error } = await q;
+    if (error || !data) return [];
+    return data.map((row) => {
+      const { machines, ...rest } = row as RepairRecord & {
+        machines?: { name?: string } | null;
+      };
+      return { ...rest, machine_name: machines?.name || rest.machine_name };
+    });
+  }
+
+  const db = readLocalDb();
+  const machineNames = new Map(
+    db.machines
+      .filter((m) => m.workshop_id === params.workshopId)
+      .map((m) => [m.id, m.name])
+  );
+  return db.repairs
+    .filter((r) => {
+      if (r.workshop_id !== params.workshopId) return false;
+      if (params.machineId && r.machine_id !== params.machineId) return false;
+      if (params.status && r.status !== params.status) return false;
+      return true;
+    })
+    .map((r) => ({ ...r, machine_name: machineNames.get(r.machine_id) }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export async function getRepairById(
+  workshopId: string,
+  repairId: string
+): Promise<RepairRecord | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repairs")
+      .select("*, machines(name)")
+      .eq("workshop_id", workshopId)
+      .eq("id", repairId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const { machines, ...rest } = data as RepairRecord & {
+      machines?: { name?: string } | null;
+    };
+    return { ...rest, machine_name: machines?.name || rest.machine_name };
+  }
+  const db = readLocalDb();
+  const found = db.repairs.find(
+    (r) => r.workshop_id === workshopId && r.id === repairId
+  );
+  if (!found) return null;
+  const machine = db.machines.find((m) => m.id === found.machine_id);
+  return { ...found, machine_name: machine?.name };
+}
+
+export async function updateRepairStatus(params: {
+  workshopId: string;
+  repairId: string;
+  status: "approved" | "rejected";
+  reviewerId: string;
+  reviewNote?: string | null;
+}): Promise<RepairRecord | null> {
+  const now = new Date().toISOString();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repairs")
+      .update({
+        status: params.status,
+        reviewed_by: params.reviewerId,
+        reviewed_at: now,
+        review_note: params.reviewNote || null,
+      })
+      .eq("workshop_id", params.workshopId)
+      .eq("id", params.repairId)
+      .select("*")
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as RepairRecord;
+  }
+
+  const db = readLocalDb();
+  const idx = db.repairs.findIndex(
+    (r) => r.workshop_id === params.workshopId && r.id === params.repairId
+  );
+  if (idx === -1) return null;
+  db.repairs[idx] = {
+    ...db.repairs[idx],
+    status: params.status,
+    reviewed_by: params.reviewerId,
+    reviewed_at: now,
+    review_note: params.reviewNote || null,
+  };
+  writeLocalDb(db);
+  return db.repairs[idx];
+}
+
+// ---------------------------------------------------------------------------
+// Cached Translations & Bulbul TTS Audio
+// ---------------------------------------------------------------------------
+export async function getCachedTranslation(
+  workshopId: string,
+  repairId: string,
+  targetLang: LangCode
+): Promise<RepairTranslation | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repair_translations")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .eq("repair_id", repairId)
+      .eq("target_lang", targetLang)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as RepairTranslation;
+  }
+  const db = readLocalDb();
+  return (
+    db.repair_translations.find(
+      (t) =>
+        t.workshop_id === workshopId &&
+        t.repair_id === repairId &&
+        t.target_lang === targetLang
+    ) || null
+  );
+}
+
+export async function upsertCachedTranslation(params: {
+  workshopId: string;
+  repairId: string;
+  targetLang: LangCode;
+  symptomTx: string | null;
+  causeTx: string | null;
+  fixTx: string | null;
+  partsTx: string | null;
+  safetyTx: string;
+  ttsAudioPath: string | null;
+  ttsAudioMime: string | null;
+}): Promise<RepairTranslation> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repair_translations")
+      .upsert(
+        {
+          workshop_id: params.workshopId,
+          repair_id: params.repairId,
+          target_lang: params.targetLang,
+          symptom_tx: params.symptomTx,
+          cause_tx: params.causeTx,
+          fix_tx: params.fixTx,
+          parts_tx: params.partsTx,
+          safety_tx: params.safetyTx,
+          tts_audio_path: params.ttsAudioPath,
+          tts_audio_mime: params.ttsAudioMime,
+        },
+        { onConflict: "repair_id,target_lang" }
+      )
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as RepairTranslation;
+  }
+
+  const db = readLocalDb();
+  const existingIdx = db.repair_translations.findIndex(
+    (t) =>
+      t.workshop_id === params.workshopId &&
+      t.repair_id === params.repairId &&
+      t.target_lang === params.targetLang
+  );
+  const record: RepairTranslation = {
+    id:
+      existingIdx >= 0
+        ? db.repair_translations[existingIdx].id
+        : crypto.randomUUID(),
+    repair_id: params.repairId,
+    workshop_id: params.workshopId,
+    target_lang: params.targetLang,
+    symptom_tx: params.symptomTx,
+    cause_tx: params.causeTx,
+    fix_tx: params.fixTx,
+    parts_tx: params.partsTx,
+    safety_tx: params.safetyTx,
+    tts_audio_path: params.ttsAudioPath,
+    tts_audio_mime: params.ttsAudioMime,
+    created_at: new Date().toISOString(),
+  };
+  if (existingIdx >= 0) db.repair_translations[existingIdx] = record;
+  else db.repair_translations.push(record);
+  writeLocalDb(db);
+  return record;
+}
+
+export async function getTranslationById(
+  workshopId: string,
+  translationId: string
+): Promise<RepairTranslation | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repair_translations")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .eq("id", translationId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as RepairTranslation;
+  }
+  const db = readLocalDb();
+  return (
+    db.repair_translations.find(
+      (t) => t.workshop_id === workshopId && t.id === translationId
+    ) || null
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Open Faults (closed-loop escalation when no approved fix matches)
+// ---------------------------------------------------------------------------
+export async function createOpenFault(params: {
+  workshopId: string;
+  machineId: string;
+  reportedBy: string;
+  reporterName: string;
+  language: LangCode;
+  queryText: string;
+}): Promise<OpenFault> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("open_faults")
+      .insert({
+        workshop_id: params.workshopId,
+        machine_id: params.machineId,
+        reported_by: params.reportedBy,
+        reporter_name: params.reporterName,
+        language: params.language,
+        query_text: params.queryText,
+        status: "open",
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return data as OpenFault;
+  }
+  const db = readLocalDb();
+  const machine = db.machines.find(
+    (m) => m.id === params.machineId && m.workshop_id === params.workshopId
+  );
+  if (!machine) throw new Error("Machine not found.");
+  const created: OpenFault = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    machine_id: params.machineId,
+    machine_name: machine.name,
+    reported_by: params.reportedBy,
+    reporter_name: params.reporterName,
+    language: params.language,
+    query_text: params.queryText,
+    status: "open",
+    resolved_repair_id: null,
+    created_at: new Date().toISOString(),
+  };
+  db.open_faults.unshift(created);
+  writeLocalDb(db);
+  return created;
+}
+
+export async function listOpenFaults(workshopId: string): Promise<OpenFault[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("open_faults")
+      .select("*, machines(name)")
+      .eq("workshop_id", workshopId)
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+    return data.map((row) => {
+      const { machines, ...rest } = row as OpenFault & {
+        machines?: { name?: string } | null;
+      };
+      return { ...rest, machine_name: machines?.name || rest.machine_name };
+    });
+  }
+  const db = readLocalDb();
+  const machineNames = new Map(
+    db.machines
+      .filter((m) => m.workshop_id === workshopId)
+      .map((m) => [m.id, m.name])
+  );
+  return db.open_faults
+    .filter((f) => f.workshop_id === workshopId)
+    .map((f) => ({ ...f, machine_name: machineNames.get(f.machine_id) }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export async function resolveOpenFault(params: {
+  workshopId: string;
+  faultId: string;
+  repairId: string;
+}): Promise<void> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    await sb
+      .from("open_faults")
+      .update({ status: "resolved", resolved_repair_id: params.repairId })
+      .eq("workshop_id", params.workshopId)
+      .eq("id", params.faultId);
+    return;
+  }
+  const db = readLocalDb();
+  const idx = db.open_faults.findIndex(
+    (f) => f.workshop_id === params.workshopId && f.id === params.faultId
+  );
+  if (idx >= 0) {
+    db.open_faults[idx] = {
+      ...db.open_faults[idx],
+      status: "resolved",
+      resolved_repair_id: params.repairId,
+    };
+    writeLocalDb(db);
+  }
+}
+
+export type { UserRole };

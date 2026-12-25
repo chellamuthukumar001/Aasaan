@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+export const UserRoleSchema = z.enum(["technician", "worker", "owner"]);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const RepairStatusSchema = z.enum(["pending", "approved", "rejected"]);
+export type RepairStatus = z.infer<typeof RepairStatusSchema>;
+
+export const LangCodeSchema = z.enum(["ta-IN", "hi-IN", "en-IN"]);
+
+// Strict extraction schema matching the Repair contract.
+// Anything not explicitly spoken MUST be null (never invented).
+export const RepairExtractionSchema = z.object({
+  machine: z.string().trim().min(1).nullable(),
+  symptom: z.string().trim().min(1).nullable(),
+  cause: z.string().trim().min(1).nullable(),
+  fix: z.string().trim().min(1).nullable(),
+  parts: z.array(z.string().trim().min(1)).default([]),
+  downtime_minutes: z
+    .number()
+    .finite()
+    .nonnegative()
+    .max(10080)
+    .transform((n) => Math.round(n))
+    .nullable(),
+  language: z.string().trim().min(2).max(16).nullable(),
+  transcript: z.string().trim().min(1),
+});
+
+export type RepairExtraction = z.infer<typeof RepairExtractionSchema>;
+
+export const SaveRepairSchema = z.object({
+  machine_id: z.string().min(1),
+  symptom: z.string().trim().max(500).nullable().optional(),
+  cause: z.string().trim().max(500).nullable().optional(),
+  fix: z.string().trim().max(1000).nullable().optional(),
+  parts: z.array(z.string().trim().min(1).max(120)).max(25).default([]),
+  downtime_minutes: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(10080)
+    .nullable()
+    .optional(),
+  language: LangCodeSchema.default("ta-IN"),
+  transcript: z.string().trim().min(1).max(3000),
+  audio_path: z.string().trim().max(300).nullable().optional(),
+  audio_mime: z.string().trim().max(100).nullable().optional(),
+  consent_given: z.literal(true, {
+    message: "Voice recording consent is required before saving.",
+  }),
+  resolve_fault_id: z.string().trim().min(1).nullable().optional(),
+});
+
+export const MatchOutputSchema = z.object({
+  matches: z
+    .array(
+      z.object({
+        record_id: z.string().trim().min(1),
+        confidence: z.enum(["high", "medium", "low"]),
+        reason: z.string().trim().max(240).optional().default(""),
+      })
+    )
+    .max(3),
+  uncertain: z.boolean(),
+});
+
+export type MatchOutput = z.infer<typeof MatchOutputSchema>;
+
+export const LoginSchema = z.object({
+  workshop_code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(20)
+    .transform((s) => s.toUpperCase()),
+  pin: z.string().trim().regex(/^\d{4,6}$/, "PIN must be 4–6 digits."),
+});
+
+export const CreateMachineSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  model_info: z.string().trim().max(120).nullable().optional(),
+  location_bay: z.string().trim().max(60).nullable().optional(),
+  qr_id: z
+    .string()
+    .trim()
+    .min(3)
+    .max(40)
+    .regex(/^[A-Za-z0-9_-]+$/, "QR ID can only contain letters, numbers, - and _.")
+    .transform((s) => s.toUpperCase())
+    .optional(),
+});
+
+export const UpdateRepairStatusSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  review_note: z.string().trim().max(300).nullable().optional(),
+});
+
+export const CreateOpenFaultSchema = z.object({
+  machine_id: z.string().min(1),
+  language: LangCodeSchema.default("hi-IN"),
+  query_text: z.string().trim().min(2).max(500),
+});
