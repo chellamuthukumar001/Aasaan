@@ -41,11 +41,14 @@ export async function transcribeWithSaaras(params: {
   const capability = params.telemetryCapability || "stt";
   const t0 = Date.now();
 
+  const cleanMime =
+    (params.mimeType || "audio/webm").split(";")[0].trim().toLowerCase() ||
+    "audio/webm";
   const form = new FormData();
   form.append(
     "file",
     new Blob([new Uint8Array(params.audioBuffer)], {
-      type: params.mimeType || "audio/webm",
+      type: cleanMime,
     }),
     params.filename || "recording.webm"
   );

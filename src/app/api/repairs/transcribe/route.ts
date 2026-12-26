@@ -52,7 +52,9 @@ export async function POST(req: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const audioBuffer = Buffer.from(arrayBuffer);
-    const mimeType = file.type || "audio/webm";
+    const mimeType =
+      (file.type || "audio/webm").split(";")[0].trim().toLowerCase() ||
+      "audio/webm";
     const ext = normalizeExtension(mimeType, file.name);
     const filename = `clip.${ext}`;
 

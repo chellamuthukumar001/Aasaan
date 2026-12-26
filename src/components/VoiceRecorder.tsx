@@ -193,7 +193,8 @@ export function VoiceRecorder({
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = async () => {
-        const finalMime = recorder.mimeType || preferredMime || "audio/webm";
+        const rawMime = recorder.mimeType || preferredMime || "audio/webm";
+        const finalMime = rawMime.split(";")[0].trim().toLowerCase() || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: finalMime });
         const durationSec = Math.max(
           1,
