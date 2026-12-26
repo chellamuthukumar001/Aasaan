@@ -12,6 +12,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { TokenFactoryPanel } from "@/components/TokenFactoryPanel";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
@@ -217,9 +218,19 @@ export default function BetaLabPage() {
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2">
-                <div className="text-[10px] font-bold text-slate-400">CHAT</div>
+                <div className="text-[10px] font-bold text-slate-400">
+                  TOKEN FACTORY CHAT
+                </div>
                 <div className="font-mono font-bold text-slate-800">
                   {metrics.activeModels.chat}
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <div className="text-[10px] font-bold text-slate-400">
+                  PRISM / EMBED
+                </div>
+                <div className="font-mono font-bold text-slate-800">
+                  sarvam-prism · embeddinggemma-2
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2">
@@ -230,7 +241,7 @@ export default function BetaLabPage() {
                   {metrics.activeModels.translate}
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-50 px-3 py-2">
+              <div className="rounded-xl bg-slate-50 px-3 py-2 col-span-2">
                 <div className="text-[10px] font-bold text-slate-400">TTS</div>
                 <div className="font-mono font-bold text-slate-800">
                   {metrics.activeModels.tts}
@@ -244,6 +255,9 @@ export default function BetaLabPage() {
             </p>
           </div>
         )}
+
+        {/* Live Token Factory (/v2) Catalog & Model Test Bench */}
+        <TokenFactoryPanel />
 
         {/* Latency & reliability totals */}
         {metrics && (

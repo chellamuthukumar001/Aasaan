@@ -19,6 +19,7 @@ import {
 import { LangCodeSchema } from "@/lib/schemas";
 import { synthesizeWithBulbul } from "@/lib/sarvam/bulbul";
 import { scoreRepairsWithPrism } from "@/lib/sarvam/prism";
+import { rankCandidatesWithEmbeddings } from "@/lib/sarvam/token-factory";
 import { translateText } from "@/lib/sarvam/translate";
 import { uploadAudioObject } from "@/lib/storage";
 import { logSarvamTelemetry } from "@/lib/telemetry";
@@ -83,12 +84,35 @@ export async function POST(req: Request) {
     const onTelemetry = (ev: Parameters<typeof logSarvamTelemetry>[1]) =>
       logSarvamTelemetry(session.workshopId, ev);
 
-    // Sarvam Prism (POST /v2/systemone) scores every approved repair AND rates urgency
+    // For large machine histories (>12 approved repairs), shortlist the top 12
+    // semantically with Token Factory `embeddinggemma-2` before scoring with Prism.
+    let candidates = approved;
+    if (approved.length > 12) {
+      try {
+        const docs = approved.map((r) =>
+          [r.symptom, r.cause, r.fix, r.parts.join(", "), r.transcript]
+            .filter(Boolean)
+            .join(" | ")
+        );
+        const ranked = await rankCandidatesWithEmbeddings({
+          query: parsed.data.query,
+          documents: docs,
+          topK: 12,
+          onTelemetry,
+        });
+        candidates = ranked.indices.map((idx) => approved[idx]).filter(Boolean);
+      } catch (embedErr) {
+        console.warn("[ask.embeddings] fallback to recent 12:", embedErr);
+        candidates = approved.slice(0, 12);
+      }
+    }
+
+    // Sarvam Prism (POST /v2/systemone) scores every approved candidate AND rates urgency
     const prismResult = await scoreRepairsWithPrism({
       query: parsed.data.query,
       queryLanguage: queryLang,
       machineName: machine.name,
-      candidates: approved.map((r) => ({
+      candidates: candidates.map((r) => ({
         record_code: r.record_code,
         symptom: r.symptom,
         cause: r.cause,

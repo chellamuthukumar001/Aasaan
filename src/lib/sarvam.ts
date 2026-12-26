@@ -1,6 +1,11 @@
 // Barrel export — each Sarvam product lives in its own focused module under ./sarvam/
 export { SarvamError, type TelemetryCallback } from "./sarvam/http";
-export { callTokenFactoryChatJson } from "./sarvam/token-factory";
+export {
+  callTokenFactoryChatJson,
+  listTokenFactoryModels,
+  rankCandidatesWithEmbeddings,
+  type TokenFactoryModelInfo,
+} from "./sarvam/token-factory";
 export {
   evaluateTrainingAnswer,
   extractRepairFromTranscript,
