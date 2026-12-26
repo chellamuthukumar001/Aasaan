@@ -59,6 +59,11 @@ function AskPageInner() {
   const [result, setResult] = useState<AskApiResponse | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [escalated, setEscalated] = useState(false);
+  const [callPhone, setCallPhone] = useState("");
+  const [callConsent, setCallConsent] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [callStatus, setCallStatus] = useState<string | null>(null);
+  const [showCallForm, setShowCallForm] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -182,6 +187,38 @@ function AskPageInner() {
       if (res.ok) setEscalated(true);
     } finally {
       setEscalating(false);
+    }
+  };
+
+  const handleVoiceAgentCall = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!machineId || !queryText.trim()) return;
+    setCalling(true);
+    setCallStatus(null);
+    try {
+      const res = await fetch("/api/voice-agent/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          machine_id: machineId,
+          fault_query: queryText.trim(),
+          recipient_phone: callPhone.trim(),
+          consent_confirmed: callConsent,
+          language: lang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCallStatus(data.error || "Could not place Voice Agent call.");
+      } else {
+        setCallStatus(
+          `Call initiated (attempt ${data.attempt_id}). The answer will be saved as Pending for owner approval.`
+        );
+      }
+    } catch {
+      setCallStatus("Network error while contacting Voice Agents API.");
+    } finally {
+      setCalling(false);
     }
   };
 
@@ -416,6 +453,57 @@ function AskPageInner() {
                     {escalating ? "Sending…" : cfg.ui.escalateFault}
                   </button>
                 )}
+
+                {/* Step 9: Voice Agents — consented senior technician callback */}
+                <div className="border-t border-slate-100 pt-3 text-left">
+                  <button
+                    type="button"
+                    onClick={() => setShowCallForm((s) => !s)}
+                    className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#141845]/20 bg-[#f6f5f1] px-3 text-xs font-extrabold text-[#141845]"
+                  >
+                    <PhoneCall className="h-4 w-4 text-[#f5820d]" />
+                    Call Senior Technician (Sarvam Voice Agent)
+                  </button>
+
+                  {showCallForm && (
+                    <form
+                      onSubmit={handleVoiceAgentCall}
+                      className="mt-2.5 space-y-2 rounded-xl bg-slate-50 p-3 text-xs"
+                    >
+                      <input
+                        type="tel"
+                        required
+                        placeholder="+919876543210 (consented tech)"
+                        value={callPhone}
+                        onChange={(e) => setCallPhone(e.target.value)}
+                        className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                      />
+                      <label className="flex items-start gap-2 text-[11px] text-slate-600">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={callConsent}
+                          onChange={(e) => setCallConsent(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        This senior technician has explicitly consented to
+                        receive automated Sarvam Voice Agent calls.
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={calling}
+                        className="min-h-[40px] w-full rounded-lg bg-[#141845] font-extrabold text-white disabled:opacity-60"
+                      >
+                        {calling ? "Calling…" : "Place Consented Call"}
+                      </button>
+                      {callStatus && (
+                        <p className="rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-900">
+                          {callStatus}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
               </div>
             )}
           </div>
