@@ -285,6 +285,50 @@ button.card-elevated:hover {
   animation: bob-b 6.4s ease-in-out -1.8s infinite;
 }
 
+@keyframes marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ken-burns-soft {
+  0%,
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-1%, -1.5%, 0);
+  }
+}
+
+.animate-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: marquee-left 22s linear infinite;
+}
+
+.animate-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: marquee-right 26s linear infinite;
+}
+
+.animate-ken-burns {
+  animation: ken-burns-soft 20s ease-in-out infinite;
+}
+
 @keyframes script-fade {
   0% {
     opacity: 0;
@@ -367,6 +411,9 @@ button.card-elevated:hover {
   .animate-wave-dash,
   .animate-bob-a,
   .animate-bob-b,
+  .animate-marquee-left,
+  .animate-marquee-right,
+  .animate-ken-burns,
   .animate-script-fade {
     animation: none !important;
   }
