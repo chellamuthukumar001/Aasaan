@@ -4,14 +4,19 @@
 
 # ஆசான் · आसान · Aasaan
 
-**Preserve every workshop's repair knowledge by voice — across languages, with zero hallucinated steps.**
+**Preserve every workshop's repair knowledge by voice — across all 23 Indian languages, with zero hallucinated steps.**
 
-A technician records a fix in **Tamil**. A worker later describes the same fault in **Hindi** and hears the **owner-approved** fix spoken back in Hindi — with the verbatim Tamil transcript, original voice clip, and safety warning attached.
+*22 scheduled Indian languages + Indian English — STT & Translate for all 23 · Bulbul TTS for 11 core · Dubbing for 12*
+
+தமிழ் · हिन्दी · English · తెలుగు · ಕನ್ನಡ · മലയാളം · मराठी · বাংলা · ગુજરાતી · ਪੰਜਾਬੀ · ଓଡ଼ିଆ · অসমীয়া · اردو · नेपाली · कोंकणी · कॉशुर / کٲشُر · سنڌي · संस्कृतम् · ᱥᱟᱱᱛᱟᱲᱤ · মৈতৈলোন্ · बड़ो · मैथिली · डोगरी
+
+A technician records a fix in **Tamil** (or any Indian language). A worker later describes the same fault in **Hindi** (or any of the 23 supported languages) and gets the **owner-approved** fix translated back — with spoken Bulbul audio on 11 core languages, the original voice clip, and the safety warning attached.
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_+_Storage-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![23 Indian Languages](https://img.shields.io/badge/Languages-23_Indian_Languages-15803D?style=flat-square)
 ![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-10_Products_Integrated-141845?style=flat-square)
 ![Beta Lab](https://img.shields.io/badge/Sarvam_Beta_Lab-Live_Telemetry-F5820D?style=flat-square)
 
