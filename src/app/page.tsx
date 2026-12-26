@@ -131,8 +131,8 @@ export default function HomePage() {
           </Link>
         )}
 
-        {/* Two LARGE Hero Action Buttons */}
-        <div className="grid gap-3.5">
+        {/* Two LARGE Hero Action Buttons (stacked on mobile, side-by-side on desktop) */}
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:gap-4">
           <Link
             href={canRecord ? "/record" : "/ask"}
             className={`group relative flex min-h-[126px] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 text-white shadow-lg transition active:scale-[0.98] ${
@@ -170,7 +170,7 @@ export default function HomePage() {
                 <MessageSquareText className="h-6 w-6" />
               </div>
               <span className="rounded-full bg-white/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider">
-                TA · HI · EN
+                23 Indian Languages
               </span>
             </div>
             <div className="relative">
@@ -198,8 +198,8 @@ export default function HomePage() {
           </Link>
         )}
 
-        {/* Feature Grid (Launch-Quality Cards) */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Feature Grid (2 cols mobile, 4 cols full-screen desktop) */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           <Link
             href="/insights"
             className="card-elevated flex min-h-[92px] flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 active:scale-[0.98]"

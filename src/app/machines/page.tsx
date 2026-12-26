@@ -156,7 +156,7 @@ export default function MachinesPage() {
           </form>
         )}
 
-        <div className="print-grid grid gap-4">
+        <div className="print-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {machines.map((m) => (
             <MachineQrCard key={m.id} machine={m} baseUrl={baseUrl} />
           ))}

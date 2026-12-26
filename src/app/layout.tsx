@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Aasaan (ஆசான்) — Workshop Voice Intelligence",
   description:
-    "Record workshop repairs in Tamil, Hindi, or English. Ask in your language and hear approved fixes instantly with safety warnings and offline support.",
+    "Record workshop repairs by voice across 23 Indian languages. Ask in your language and hear owner-approved fixes with safety warnings and offline support.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
