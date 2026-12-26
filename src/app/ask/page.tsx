@@ -31,6 +31,9 @@ interface AskApiResponse {
   found: boolean;
   message: string | null;
   message_localized: string | null;
+  urgency?: "low" | "moderate" | "high" | "critical";
+  urgency_score?: number;
+  prism_threshold?: number;
   machine: Machine;
   matches: AskMatchCardData[];
 }
@@ -344,8 +347,25 @@ function AskPageInner() {
             />
 
             {queryText && (
-              <div className="rounded-xl bg-slate-200/60 px-3.5 py-2 text-xs text-slate-700">
-                <span className="font-bold">Asked:</span> “{queryText}”
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-200/70 px-3.5 py-2 text-xs text-slate-700">
+                <span>
+                  <span className="font-bold">Asked:</span> “{queryText}”
+                </span>
+                {result.urgency && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                      result.urgency === "critical"
+                        ? "bg-red-600 text-white"
+                        : result.urgency === "high"
+                          ? "bg-orange-500 text-white"
+                          : result.urgency === "moderate"
+                            ? "bg-amber-200 text-amber-950"
+                            : "bg-emerald-100 text-emerald-800"
+                    }`}
+                  >
+                    Urgency: {result.urgency}
+                  </span>
+                )}
               </div>
             )}
 

@@ -17,6 +17,7 @@ export interface AskMatchCardData {
   repair_id: string;
   record_code: string;
   confidence: "high" | "medium" | "low";
+  match_probability?: number;
   reason: string;
   source_language: string;
   reply_language: LangCode;
@@ -78,6 +79,11 @@ export function RepairAnswerCard({
             <CheckCircle2 className="h-3.5 w-3.5" />
             Approved
           </span>
+          {typeof match.match_probability === "number" && (
+            <span className="rounded-lg bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-800 ring-1 ring-indigo-200">
+              Prism {Math.round(match.match_probability * 100)}%
+            </span>
+          )}
           {match.is_sample && (
             <span className="rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
               {cfg.ui.sampleBadge}

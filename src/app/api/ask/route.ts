@@ -16,11 +16,9 @@ import {
   SAFETY_BANNER_TEXT,
   type LangCode,
 } from "@/lib/languages";
-import {
-  matchApprovedRepairs,
-  synthesizeWithBulbul,
-  translateText,
-} from "@/lib/sarvam";
+import { synthesizeWithBulbul } from "@/lib/sarvam/bulbul";
+import { scoreRepairsWithPrism } from "@/lib/sarvam/prism";
+import { translateText } from "@/lib/sarvam/translate";
 import { uploadAudioObject } from "@/lib/storage";
 import { logSarvamTelemetry } from "@/lib/telemetry";
 
@@ -84,7 +82,8 @@ export async function POST(req: Request) {
     const onTelemetry = (ev: Parameters<typeof logSarvamTelemetry>[1]) =>
       logSarvamTelemetry(session.workshopId, ev);
 
-    const matchResult = await matchApprovedRepairs({
+    // Sarvam Prism (POST /v2/systemone) scores every approved repair AND rates urgency
+    const prismResult = await scoreRepairsWithPrism({
       query: parsed.data.query,
       queryLanguage: queryLang,
       machineName: machine.name,
@@ -100,27 +99,32 @@ export async function POST(req: Request) {
       onTelemetry,
     });
 
-    if (matchResult.uncertain || matchResult.matches.length === 0) {
+    if (prismResult.uncertain || prismResult.matches.length === 0) {
       return NextResponse.json({
         safety: SAFETY_BANNER_TEXT,
         safety_localized: replyCfg.safetyMessage,
         found: false,
         message: NO_FIX_FALLBACK_TEXT,
         message_localized: replyCfg.noFixMessage,
+        urgency: prismResult.urgency,
+        urgency_score: prismResult.urgencyScore,
+        prism_threshold: prismResult.threshold,
+        prism_request_id: prismResult.requestId,
         machine,
         matches: [],
       });
     }
 
-    // Build enriched match cards (translate + Bulbul TTS with persistent cache)
+    // Build enriched match cards (translate preserving machine/part/measurements + Bulbul TTS cache)
     const repairByCode = new Map(approved.map((r) => [r.record_code, r]));
     const enriched = [];
 
-    for (const m of matchResult.matches.slice(0, 3)) {
+    for (const m of prismResult.matches.slice(0, 3)) {
       const repair = repairByCode.get(m.record_id);
       if (!repair) continue;
 
       const sourceLang = isValidLang(repair.language) ? repair.language : "ta-IN";
+      const preserveTerms = [machine.name, machine.qr_id, ...repair.parts];
       let cached = await getCachedTranslation(
         session.workshopId,
         repair.id,
@@ -134,19 +138,20 @@ export async function POST(req: Request) {
         try {
           const [symptomTx, causeTx, fixTx, partsTx] = await Promise.all([
             repair.symptom
-              ? translateText({ text: repair.symptom, sourceLang, targetLang: replyLang, onTelemetry })
+              ? translateText({ text: repair.symptom, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
               : Promise.resolve(null),
             repair.cause
-              ? translateText({ text: repair.cause, sourceLang, targetLang: replyLang, onTelemetry })
+              ? translateText({ text: repair.cause, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
               : Promise.resolve(null),
             repair.fix
-              ? translateText({ text: repair.fix, sourceLang, targetLang: replyLang, onTelemetry })
+              ? translateText({ text: repair.fix, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
               : Promise.resolve(null),
             repair.parts.length > 0
               ? translateText({
                   text: repair.parts.join(", "),
                   sourceLang,
                   targetLang: replyLang,
+                  preserveTerms,
                   onTelemetry,
                 })
               : Promise.resolve(null),
@@ -239,6 +244,7 @@ export async function POST(req: Request) {
         repair_id: repair.id,
         record_code: repair.record_code,
         confidence: m.confidence,
+        match_probability: m.probability,
         reason: m.reason,
         source_language: repair.language,
         reply_language: replyLang,
@@ -268,8 +274,8 @@ export async function POST(req: Request) {
           : null,
         translation_failed: translationFailed,
         tts_failed: ttsFailed,
-        match_request_id: matchResult.requestId,
-        match_model: matchResult.model,
+        match_request_id: prismResult.requestId,
+        match_model: prismResult.model,
       });
     }
 
@@ -279,6 +285,10 @@ export async function POST(req: Request) {
       found: enriched.length > 0,
       message: enriched.length > 0 ? null : NO_FIX_FALLBACK_TEXT,
       message_localized: enriched.length > 0 ? null : replyCfg.noFixMessage,
+      urgency: prismResult.urgency,
+      urgency_score: prismResult.urgencyScore,
+      prism_threshold: prismResult.threshold,
+      prism_request_id: prismResult.requestId,
       machine,
       matches: enriched,
     });
