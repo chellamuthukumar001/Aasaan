@@ -148,11 +148,25 @@ Verified end-to-end across the core live Sarvam AI endpoints (initial benchmark 
 
 Built-in observability console for Technicians & Owners testing Sarvam models on real workshop audio:
 
-- **Active Model Strip:** Swap any early-access checkpoint (`SARVAM_STT_MODEL`, `SARVAM_CHAT_MODEL`, `SARVAM_TRANSLATE_MODEL`, `SARVAM_TTS_MODEL`) via `.env.local` with zero code changes.
+- **Active Model Strip:** Swap any early-access checkpoint (`SARVAM_STT_MODEL`, `SARVAM_CHAT_MODEL`, `SARVAM_TRANSLATE_MODEL`, `SARVAM_TTS_MODEL`) via `.env.local` with zero code changes — highlights `Token Factory (/v2)`, `sarvam-prism`, and `embeddinggemma-2`.
+- **Token Factory Hub (`/v2`):** Fetches the live catalog from `GET /v2/models` (14 models with INR pricing & context windows) and includes an interactive model bench (`POST /api/beta/token-factory`) to test structured repair extraction across serverless chat models (`sarvam-105b`, `sarvam-105b-conversations`, `gemma4`, `qwen38-27b`, `glm5.3-flash`, `deepseekv4.1-flash-1214`, etc.).
 - **Per-Capability Telemetry:** Tracks `request_id`, `http_status`, `latency_ms` (`avg / p50 / p95`), success rate, and fallback counts — **zero audio, transcripts, or PII logged**.
 - **Saaras v4 A/B Mode Probe:** Record one shop-floor clip to compare `mode="codemix" + keyterms` side-by-side against plain `mode="transcribe"` (no keyterms), with latency and `request_id` for both.
 - **1-Tap Quality Ratings:** Compact 👍 / 👎 bar with diagnostic tags (`Tanglish/Hinglish`, `Keyterm hit`, `Translation tone`, `TTS pronunciation`, `Noise handling`, `Wrong match`) on `/record` and `/ask`.
 - **One-Click Report Export:** Download an anonymized **`.md`** or **`.json`** field report from `/beta`.
+
+---
+
+## Token Factory (`/v2`) Integration
+
+All LLM, decision, and embedding traffic flows through **`https://api.sarvam.ai/v2`** via [`src/lib/sarvam/token-factory.ts`](src/lib/sarvam/token-factory.ts) and [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts):
+
+| Token Factory Endpoint | Model | Role in Aasaan |
+| :--- | :--- | :--- |
+| `POST /v2/chat/completions` | `sarvam-105b` (env-swappable via `SARVAM_CHAT_MODEL`) | Strict JSON repair extraction on `/record`, `/training` grading, and Voice Agent webhook parsing |
+| `POST /v2/systemone` | `sarvam-prism` | Calibrated match scoring (threshold `0.60`) and fault urgency rating on `/ask` |
+| `POST /v2/embeddings` | `embeddinggemma-2` (768-dim) | Semantic candidate pre-filter on `/ask` when a machine has `>12` approved repairs (shortlists top 12 before Prism; live score `0.84` on spindle bearing match) |
+| `GET /v2/models` | Live catalog (14 models) | Powers the Token Factory Hub & serverless model comparison bench on `/beta` (`GET/POST /api/beta/token-factory`) |
 
 ---
 
@@ -231,7 +245,7 @@ npm run dev                  # Open http://localhost:3000
 - `POST /api/logbook/scan` · `GET /api/logbook/[jobId]` · `POST /api/logbook/save`
 - `GET/POST /api/voice-agent/call` · `POST /api/voice-agent/webhook`
 - `POST /api/studio/dub` · `GET /api/studio/dub/[jobId]`
-- `GET /api/beta/metrics` · `POST /api/beta/feedback` · `POST /api/beta/probe` · `GET /api/beta/export`
+- `GET /api/beta/metrics` · `POST /api/beta/feedback` · `POST /api/beta/probe` · `GET/POST /api/beta/token-factory` · `GET /api/beta/export`
 
 </details>
 
