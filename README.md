@@ -12,16 +12,41 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_+_Storage-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Saaras_v4_|_105B_|_Mayura_|_Bulbul_v4-141845?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Token_Factory_|_105B_|_Prism_|_Saaras_|_Dictate_|_Mayura_|_Bulbul-141845?style=flat-square)
 ![Beta Lab](https://img.shields.io/badge/Sarvam_Beta_Lab-Live_Telemetry-F5820D?style=flat-square)
 
-[Quick Start](#quick-start) · [Features](#features) · [How It Works](#how-it-works) · [Live Benchmarks](#live-sarvam-benchmarks) · [Beta Lab](#sarvam-beta-lab-beta) · [Security](#safety-privacy--isolation) · [Deploy](#deploy-to-vercel)
+[Quick Start](#quick-start) · [Sarvam Products](#sarvam-products) · [Features](#features) · [How It Works](#how-it-works) · [Live Benchmarks](#live-sarvam-benchmarks) · [Beta Lab](#sarvam-beta-lab-beta) · [Security](#safety-privacy--isolation) · [Deploy](#deploy-to-vercel)
 
 </div>
 
 ---
 
 > **⚠️ Safety First:** Every repair answer visually displays **"Isolate power before any repair"** and speaks the localized safety warning *before* reading any repair step. When no approved match is confident, Aasaan strictly replies: **`No past fix found, call a technician.`**
+
+---
+
+## Sarvam Products
+
+Every Sarvam AI product has one clear job inside Aasaan, kept strictly on the server inside dedicated modules under [`src/lib/sarvam/`](src/lib/sarvam/) (re-exported via [`src/lib/sarvam.ts`](src/lib/sarvam.ts)). API keys are never exposed to the browser.
+
+| # | Sarvam Product | Endpoint / Model | Job in Aasaan | Calling File(s) | Status (with current key) |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | **Token Factory** | `POST https://api.sarvam.ai/v2/chat/completions` | Routes all LLM JSON calls through v2 Token Factory | [`src/lib/sarvam/token-factory.ts`](src/lib/sarvam/token-factory.ts) | Live-verified (`200`) |
+| 2 | **Sarvam 105B** | `sarvam-105b` (via Token Factory) | Extracts `symptom`, `cause`, `fix`, `parts[]`, `downtime_minutes` as validated Zod JSON (with 1 retry); grades `/training` answers | [`src/lib/sarvam/extract.ts`](src/lib/sarvam/extract.ts) | Live-verified (`200`, ~262 ms) |
+| 3 | **Sarvam Prism** | `sarvam-prism` (`POST /v2/systemone`) | Scores each approved past repair (`noul`, threshold `0.60` via `SARVAM_PRISM_MATCH_THRESHOLD`) and rates urgency (`low`–`critical`); below threshold replies `"No past fix found, call a technician."` | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`; HIT `0.973–0.976`, MISS `0.021–0.041`) |
+| 4 | **Saaras** | `saaras:v4` (`POST /speech-to-text`, `mode="codemix"`) | Transcribes fault descriptions on `/ask` (+ A/B probe in `/beta`) | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts) | Live-verified (`200`, ~880 ms) |
+| 5 | **Dictate** | `POST /v2/dictate` (no trailing slash; snapshot `dictate-v1-2026-11-11`) | Cleans & punctuates technician repair notes on `/record` before extraction while preserving raw `transcript` and original audio | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts) | Live-verified (`200`, `mode="codemix"`) |
+| 6 | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, fallback `sarvam-translate:v1` + EN pivot) | Translates approved records between Tamil and Hindi while masking/restoring machine names, part numbers, and measurements | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`, token preservation & spacing active) |
+| 7 | **Bulbul** | `bulbul:v4-flash` (`POST /text-to-speech`, fallback `bulbul:v3`) | Reads the localized safety warning first, then the approved fix aloud (cached per record & language) | [`src/lib/sarvam/bulbul.ts`](src/lib/sarvam/bulbul.ts), [`src/app/api/tts/[translationId]/route.ts`](src/app/api/tts/[translationId]/route.ts) | Live-verified (`200`, TA & HI MP3s) |
+| 8 | **Document AI** | `sarvam-vision-v1` (`/doc-ai/v1/job/extract`, `/status`, `/results`) | Scans old paper logbook pages on `/logbook` into draft records saved strictly as `status: "pending"` for owner approval | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts), [`src/app/api/logbook/scan/route.ts`](src/app/api/logbook/scan/route.ts), [`src/app/api/logbook/[jobId]/route.ts`](src/app/api/logbook/[jobId]/route.ts), [`src/app/api/logbook/save/route.ts`](src/app/api/logbook/save/route.ts) | Incomplete verification: code complete; key returned `200` on `/doc-ai/v1/capabilities`, end-to-end logbook image scan not yet live-tested |
+| 9 | **Voice Agents** | `POST https://apps.sarvam.ai/api/outbounds/v1/orgs/{org_id}/workspaces/{workspace_id}/outbounds` (`X-API-Key`) | When no fix is found on `/ask`, places an outbound call *only* to a consented senior technician; webhook extracts `role: "user"` turns with `sarvam-105b` and saves as `status: "pending"` | [`src/lib/sarvam/voice-agents.ts`](src/lib/sarvam/voice-agents.ts), [`src/app/api/voice-agent/call/route.ts`](src/app/api/voice-agent/call/route.ts), [`src/app/api/voice-agent/webhook/route.ts`](src/app/api/voice-agent/webhook/route.ts) | Incomplete (credentials required): code + consent gate + HMAC/secret webhook complete; returns `503` until separate `SARVAM_VA_*` workspace credentials are configured |
+| 10 | **Content Studio** | `POST https://api.sarvam.ai/dubbing/jobs` (`PUT` upload, `/start`, `/live-status`, `/export-status`) | Turns an approved repair's original audio (or a Bulbul-synthesized source clip) into a dubbed multilingual training clip on `/training` | [`src/lib/sarvam/content-studio.ts`](src/lib/sarvam/content-studio.ts), [`src/app/api/studio/dub/route.ts`](src/app/api/studio/dub/route.ts), [`src/app/api/studio/dub/[jobId]/route.ts`](src/app/api/studio/dub/[jobId]/route.ts) | Incomplete verification: code complete; key has Dubbing API access (`404` on fake job ID, not `401`/`403`), full end-to-end audio dub job not yet live-tested |
+
+> **Notes on setup & manual fallback:**
+> - **Voice Agents (#9):** Requires a separate Sarvam Voice Agents workspace (`SARVAM_VA_API_KEY`, `SARVAM_VA_ORG_ID`, `SARVAM_VA_WORKSPACE_ID`, `SARVAM_VA_APP_ID`, `SARVAM_VA_APP_VERSION`, `SARVAM_VA_CONNECTION_ID`, `SARVAM_VA_AGENT_PHONE`, `SARVAM_VA_WEBHOOK_SECRET`). Point the workspace webhook to `https://<your-domain>/api/voice-agent/webhook?token=<SARVAM_VA_WEBHOOK_SECRET>`.
+> - **Content Studio (#10) manual option:** If you want visual video captions/avatars instead of audio dubbing, export the approved repair transcript & audio from Aasaan, upload it inside the Sarvam Content Studio web UI, choose the target Indian language (`hi-IN` / `ta-IN`), and share the exported clip with trainees.
+> - **Odia language code note:** Docs use `od-IN` on REST STT/TTS/Translate/Doc AI vs `or-IN` on Dictate/Dubbing/Realtime (Aasaan currently supports `ta-IN`, `hi-IN`, and `en-IN`).
+> - **Dictate gotcha:** Do not add a trailing slash to `/v2/dictate` (returns `307` to `http://`), and omit `language_code` rather than passing `""`. Overlapping multi-word `vocabulary` terms can swallow adjacent Tamil words, so Aasaan calls Dictate cleanly with `mode="codemix"`.
 
 ---
 
@@ -169,7 +194,8 @@ npm run dev                  # Open http://localhost:3000
 - `/ask` — QR deep-link (`/ask?m=<qr_id>`), voice/typed query, safety banner, translated TTS + original audio, Open Fault escalation
 - `/insights` — Repeat fault warnings (≥3× / 30 d), downtime cost estimator (`₹/hr`), and Expert Gap report
 - `/parts` — Spare parts used across repairs with stock status toggles, quantity steppers, and filters
-- `/training` — Worker practice drills on approved past faults with **Sarvam-105B** grounded feedback
+- `/training` — Worker practice drills on approved past faults with **Sarvam-105B** grounded feedback + **Content Studio** dubbed training clip generator
+- `/logbook` — **Document AI** paper logbook photo/PDF scanner saving editable drafts strictly as `pending`
 - `/offline` — Multi-clip IndexedDB offline recording queue with one-tap **Process All**
 - `/machines` — Branded machine list + print-ready QR stickers (+ owner Add Machine form)
 - `/approve` — Owner approval queue (Pending / Live / Rejected / Open Faults) + Workshop Impact strip
@@ -182,6 +208,9 @@ npm run dev                  # Open http://localhost:3000
 - `PATCH /api/repairs/[id]/status` · `GET /api/repairs/[id]/audio`
 - `POST /api/ask` · `GET /api/tts/[translationId]`
 - `GET /api/insights` · `GET/PATCH /api/settings` · `GET/PUT /api/parts` · `GET/POST /api/training`
+- `POST /api/logbook/scan` · `GET /api/logbook/[jobId]` · `POST /api/logbook/save`
+- `GET/POST /api/voice-agent/call` · `POST /api/voice-agent/webhook`
+- `POST /api/studio/dub` · `GET /api/studio/dub/[jobId]`
 - `GET /api/beta/metrics` · `POST /api/beta/feedback` · `POST /api/beta/probe` · `GET /api/beta/export`
 
 </details>
@@ -209,10 +238,12 @@ npm run build
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `SUPABASE_STORAGE_BUCKET=aasaan-media`
    - `AUTO_APPROVE_NEW_REPAIRS=false`
+   - `SARVAM_PRISM_MATCH_THRESHOLD=0.60`
+   - `SARVAM_VA_*` *(optional — required only for live Voice Agents outbound calls)*
 3. Deploy — HTTPS enables mobile microphone access on Android Chrome and iOS Safari automatically.
 
 ---
 
 <div align="center">
-<sub>Built with Next.js, Supabase, and Sarvam AI (Saaras v4 · Sarvam-105B · Mayura v1 · Bulbul v4 Flash).</sub>
+<sub>Built with Next.js, Supabase, and Sarvam AI (Token Factory · Sarvam-105B · Prism · Saaras v4 · Dictate · Mayura v1 · Bulbul v4 Flash · Document AI · Voice Agents · Content Studio).</sub>
 </div>
