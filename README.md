@@ -2,15 +2,17 @@
 
 <img src="public/logo.png" alt="Aasaan Logo" width="170" />
 
-# ஆசான் · आसान · Aasaan
+# Aasaan — Voice Repair Memory for 23 Indian Languages
 
-**Preserve every workshop's repair knowledge by voice — across all 23 Indian languages, with zero hallucinated steps.**
+### ஆசான் · आसान · ఆసాన్ · ಆಸಾನ್ · ആശാൻ · আসান · આસાન · ਆਸਾਨ · ଆସାନ · آسان
 
-*22 scheduled Indian languages + Indian English — STT & Translate for all 23 · Bulbul TTS for 11 core · Dubbing for 12*
+**Preserve every workshop's repair knowledge by voice — across all 22 scheduled Indian languages + Indian English, with zero hallucinated steps.**
+
+*STT & Translate for all 23 · Bulbul TTS for 11 core · Content Studio Dubbing for 12*
 
 தமிழ் · हिन्दी · English · తెలుగు · ಕನ್ನಡ · മലയാളം · मराठी · বাংলা · ગુજરાતી · ਪੰਜਾਬੀ · ଓଡ଼ିଆ · অসমীয়া · اردو · नेपाली · कोंकणी · कॉशुर / کٲشُر · سنڌي · संस्कृतम् · ᱥᱟᱱᱛᱟᱲᱤ · মৈতৈলোন্ · बड़ो · मैथिली · डोगरी
 
-A technician records a fix in **Tamil** (or any Indian language). A worker later describes the same fault in **Hindi** (or any of the 23 supported languages) and gets the **owner-approved** fix translated back — with spoken Bulbul audio on 11 core languages, the original voice clip, and the safety warning attached.
+A technician records a fix in **any of the 23 Indian languages**. Another worker later describes the same fault in **their own language** and gets the **owner-approved** fix translated back — with spoken Bulbul audio on 11 core languages, the original voice clip, and the safety warning attached.
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
