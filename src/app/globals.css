@@ -14,14 +14,16 @@
   --safety-text: #9a3412;
 }
 
-html,
-body {
+html {
+  background-color: #faf7f2;
   min-height: 100%;
   width: 100%;
 }
 
 body {
-  background-color: #faf7f2;
+  background-color: transparent;
+  min-height: 100%;
+  width: 100%;
   color: var(--ink);
   font-family: var(--font-inter), "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -29,16 +31,16 @@ body {
   touch-action: manipulation;
 }
 
-/* Full-screen viewport-locked background layer with frosted glassmorphism veil */
+/* Full-screen viewport-locked project artwork background (mobile portrait + desktop widescreen) */
 .app-bg-layer {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   background-color: #faf7f2;
   background-image: url("/app-bg-mobile.jpg");
   background-repeat: no-repeat;
-  background-position: center center;
+  background-position: center bottom;
   background-size: cover;
   transform: translateZ(0);
 }
@@ -49,33 +51,27 @@ body {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(255, 253, 250, 0.44) 0%,
-    rgba(255, 252, 246, 0.34) 48%,
-    rgba(255, 253, 250, 0.48) 100%
+    rgba(255, 253, 250, 0.08) 0%,
+    rgba(255, 252, 246, 0.04) 55%,
+    rgba(255, 253, 250, 0.12) 100%
   );
-  backdrop-filter: blur(8px) saturate(1.15);
-  -webkit-backdrop-filter: blur(8px) saturate(1.15);
 }
 
-@media (min-width: 1024px) {
+/* Wide / landscape WebViews & desktop screens use the crisp 16:9 widescreen workshop artwork */
+@media (min-width: 768px) and (orientation: landscape), (min-width: 1024px) {
+  .app-bg-layer {
+    background-image: url("/app-bg.jpg");
+    background-position: center center;
+    background-size: cover;
+  }
+
   .app-bg-layer::after {
-    background: radial-gradient(
-        circle at 18% 12%,
-        rgba(245, 130, 13, 0.08) 0%,
-        transparent 45%
-      ),
-      radial-gradient(
-        circle at 82% 88%,
-        rgba(20, 24, 69, 0.09) 0%,
-        transparent 48%
-      ),
-      linear-gradient(
-        180deg,
-        rgba(255, 253, 250, 0.56) 0%,
-        rgba(250, 247, 242, 0.52) 100%
-      );
-    backdrop-filter: blur(12px) saturate(1.18);
-    -webkit-backdrop-filter: blur(12px) saturate(1.18);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 253, 250, 0.06) 0%,
+      rgba(255, 252, 246, 0.02) 50%,
+      rgba(255, 253, 250, 0.1) 100%
+    );
   }
 }
 
@@ -86,14 +82,14 @@ a {
 }
 
 .card-elevated {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(20px) saturate(1.28);
-  -webkit-backdrop-filter: blur(20px) saturate(1.28);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 6px rgba(16, 19, 42, 0.04),
-    0 14px 34px -16px rgba(16, 19, 42, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 6px rgba(16, 19, 42, 0.05),
+    0 14px 34px -16px rgba(16, 19, 42, 0.18);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.2s ease,
     border-color 0.2s ease;

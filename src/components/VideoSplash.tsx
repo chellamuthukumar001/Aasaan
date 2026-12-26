@@ -119,7 +119,7 @@ export function VideoSplash() {
  */
 export function VideoLoader({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-white/80 px-6">
+    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-transparent px-6">
       <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-[#141845]/10">
         <video
           src={VIDEO_URL}

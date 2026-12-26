@@ -578,7 +578,7 @@ export default function RecordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f7f6f2]">
+        <div className="flex min-h-screen items-center justify-center bg-transparent">
           <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
         </div>
       }

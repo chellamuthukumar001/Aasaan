@@ -45,7 +45,7 @@ export default function RootLayout({
         <div className="app-bg-layer no-print" aria-hidden="true" />
         <PwaRegistrar />
         <VideoSplash />
-        {children}
+        <div className="relative z-10 min-h-screen">{children}</div>
       </body>
     </html>
   );
