@@ -31,17 +31,21 @@ body {
   touch-action: manipulation;
 }
 
-/* Full-screen viewport-locked project artwork background (mobile portrait + desktop widescreen) */
+/* Unique minimalist architectural background:
+   Clean warm ivory canvas + precision dot-grid + delicate ambient corner glow
+   + whisper-soft monochrome watermark of the Aasaan workshop artwork. */
 .app-bg-layer {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-color: #faf7f2;
-  background-image: url("/app-bg-mobile.jpg");
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: cover;
+  background-color: #fbfaf7;
+  background-image:
+    radial-gradient(rgba(20, 24, 69, 0.07) 1px, transparent 1px),
+    radial-gradient(circle at 12% 8%, rgba(245, 130, 13, 0.085) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(20, 24, 69, 0.065) 0%, transparent 44%),
+    radial-gradient(circle at 50% 96%, rgba(5, 150, 105, 0.065) 0%, transparent 45%);
+  background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%;
   transform: translateZ(0);
 }
 
@@ -49,29 +53,26 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 253, 250, 0.08) 0%,
-    rgba(255, 252, 246, 0.04) 55%,
-    rgba(255, 253, 250, 0.12) 100%
-  );
+  background-image: url("/app-bg-mobile.jpg");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+  opacity: 0.08;
+  filter: grayscale(40%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 55%, black 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 55%, black 100%);
 }
 
-/* Wide / landscape WebViews & desktop screens use the crisp 16:9 widescreen workshop artwork */
+/* Desktop / landscape WebView: subtle edge-framed blueprint watermark */
 @media (min-width: 768px) and (orientation: landscape), (min-width: 1024px) {
-  .app-bg-layer {
-    background-image: url("/app-bg.jpg");
-    background-position: center center;
-    background-size: cover;
-  }
-
   .app-bg-layer::after {
-    background: linear-gradient(
-      180deg,
-      rgba(255, 253, 250, 0.06) 0%,
-      rgba(255, 252, 246, 0.02) 50%,
-      rgba(255, 253, 250, 0.1) 100%
-    );
+    background-image: url("/app-bg.jpg");
+    background-position: center bottom;
+    background-size: cover;
+    opacity: 0.09;
+    filter: grayscale(35%);
+    mask-image: radial-gradient(ellipse 88% 72% at 50% 82%, black 20%, transparent 82%);
+    -webkit-mask-image: radial-gradient(ellipse 88% 72% at 50% 82%, black 20%, transparent 82%);
   }
 }
 
@@ -82,14 +83,14 @@ a {
 }
 
 .card-elevated {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(16px) saturate(1.25);
-  -webkit-backdrop-filter: blur(16px) saturate(1.25);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(20, 24, 69, 0.08);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 6px rgba(16, 19, 42, 0.05),
-    0 14px 34px -16px rgba(16, 19, 42, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(16, 19, 42, 0.04),
+    0 10px 28px -16px rgba(16, 19, 42, 0.14);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.2s ease,
     border-color 0.2s ease;
