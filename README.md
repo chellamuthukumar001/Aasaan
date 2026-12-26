@@ -12,7 +12,7 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_+_Storage-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-Token_Factory_|_105B_|_Prism_|_Saaras_|_Dictate_|_Mayura_|_Bulbul-141845?style=flat-square)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-10_Products_Integrated-141845?style=flat-square)
 ![Beta Lab](https://img.shields.io/badge/Sarvam_Beta_Lab-Live_Telemetry-F5820D?style=flat-square)
 
 [Quick Start](#quick-start) · [Sarvam Products](#sarvam-products) · [Features](#features) · [How It Works](#how-it-works) · [Live Benchmarks](#live-sarvam-benchmarks) · [Beta Lab](#sarvam-beta-lab-beta) · [Security](#safety-privacy--isolation) · [Deploy](#deploy-to-vercel)
@@ -29,18 +29,26 @@ A technician records a fix in **Tamil**. A worker later describes the same fault
 
 Every Sarvam AI product has one clear job inside Aasaan, kept strictly on the server inside dedicated modules under [`src/lib/sarvam/`](src/lib/sarvam/) (re-exported via [`src/lib/sarvam.ts`](src/lib/sarvam.ts)). API keys are never exposed to the browser.
 
-| # | Sarvam Product | Endpoint / Model | Job in Aasaan | Calling File(s) | Status (with current key) |
+| # | Sarvam Product | Model / Endpoint | Usage in Aasaan (Screen → API Route) | Module File(s) | Status (current key) |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| 1 | **Token Factory** | `POST https://api.sarvam.ai/v2/chat/completions` | Routes all LLM JSON calls through v2 Token Factory | [`src/lib/sarvam/token-factory.ts`](src/lib/sarvam/token-factory.ts) | Live-verified (`200`) |
-| 2 | **Sarvam 105B** | `sarvam-105b` (via Token Factory) | Extracts `symptom`, `cause`, `fix`, `parts[]`, `downtime_minutes` as validated Zod JSON (with 1 retry); grades `/training` answers | [`src/lib/sarvam/extract.ts`](src/lib/sarvam/extract.ts) | Live-verified (`200`, ~262 ms) |
-| 3 | **Sarvam Prism** | `sarvam-prism` (`POST /v2/systemone`) | Scores each approved past repair (`noul`, threshold `0.60` via `SARVAM_PRISM_MATCH_THRESHOLD`) and rates urgency (`low`–`critical`); below threshold replies `"No past fix found, call a technician."` | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`; HIT `0.973–0.976`, MISS `0.021–0.041`) |
-| 4 | **Saaras** | `saaras:v4` (`POST /speech-to-text`, `mode="codemix"`) | Transcribes fault descriptions on `/ask` (+ A/B probe in `/beta`) | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts) | Live-verified (`200`, ~880 ms) |
-| 5 | **Dictate** | `POST /v2/dictate` (no trailing slash; snapshot `dictate-v1-2026-11-11`) | Cleans & punctuates technician repair notes on `/record` before extraction while preserving raw `transcript` and original audio | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts) | Live-verified (`200`, `mode="codemix"`) |
-| 6 | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, fallback `sarvam-translate:v1` + EN pivot) | Translates approved records between Tamil and Hindi while masking/restoring machine names, part numbers, and measurements | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`, token preservation & spacing active) |
-| 7 | **Bulbul** | `bulbul:v4-flash` (`POST /text-to-speech`, fallback `bulbul:v3`) | Reads the localized safety warning first, then the approved fix aloud (cached per record & language) | [`src/lib/sarvam/bulbul.ts`](src/lib/sarvam/bulbul.ts), [`src/app/api/tts/[translationId]/route.ts`](src/app/api/tts/[translationId]/route.ts) | Live-verified (`200`, TA & HI MP3s) |
-| 8 | **Document AI** | `sarvam-vision-v1` (`/doc-ai/v1/job/extract`, `/status`, `/results`) | Scans old paper logbook pages on `/logbook` into draft records saved strictly as `status: "pending"` for owner approval | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts), [`src/app/api/logbook/scan/route.ts`](src/app/api/logbook/scan/route.ts), [`src/app/api/logbook/[jobId]/route.ts`](src/app/api/logbook/[jobId]/route.ts), [`src/app/api/logbook/save/route.ts`](src/app/api/logbook/save/route.ts) | Incomplete verification: code complete; key returned `200` on `/doc-ai/v1/capabilities`, end-to-end logbook image scan not yet live-tested |
-| 9 | **Voice Agents** | `POST https://apps.sarvam.ai/api/outbounds/v1/orgs/{org_id}/workspaces/{workspace_id}/outbounds` (`X-API-Key`) | When no fix is found on `/ask`, places an outbound call *only* to a consented senior technician; webhook extracts `role: "user"` turns with `sarvam-105b` and saves as `status: "pending"` | [`src/lib/sarvam/voice-agents.ts`](src/lib/sarvam/voice-agents.ts), [`src/app/api/voice-agent/call/route.ts`](src/app/api/voice-agent/call/route.ts), [`src/app/api/voice-agent/webhook/route.ts`](src/app/api/voice-agent/webhook/route.ts) | Incomplete (credentials required): code + consent gate + HMAC/secret webhook complete; returns `503` until separate `SARVAM_VA_*` workspace credentials are configured |
-| 10 | **Content Studio** | `POST https://api.sarvam.ai/dubbing/jobs` (`PUT` upload, `/start`, `/live-status`, `/export-status`) | Turns an approved repair's original audio (or a Bulbul-synthesized source clip) into a dubbed multilingual training clip on `/training` | [`src/lib/sarvam/content-studio.ts`](src/lib/sarvam/content-studio.ts), [`src/app/api/studio/dub/route.ts`](src/app/api/studio/dub/route.ts), [`src/app/api/studio/dub/[jobId]/route.ts`](src/app/api/studio/dub/[jobId]/route.ts) | Incomplete verification: code complete; key has Dubbing API access (`404` on fake job ID, not `401`/`403`), full end-to-end audio dub job not yet live-tested |
+| 1 | **Token Factory** | `POST https://api.sarvam.ai/v2/chat/completions` | Routes all LLM JSON calls through v2 Token Factory (used by `/record`, `/training`, and Voice Agent webhook via `extract.ts`) | [`src/lib/sarvam/token-factory.ts`](src/lib/sarvam/token-factory.ts) | Live-verified (`200`) |
+| 2 | **Sarvam 105B** | `sarvam-105b` (via Token Factory) | **`/record` →** `POST /api/repairs/extract`: extracts `symptom`, `cause`, `fix`, `parts[]`, `downtime_minutes` as validated Zod JSON (1 retry). **`/training` →** `POST /api/training`: grades worker answers. **Webhook →** `POST /api/voice-agent/webhook`: extracts draft repairs from senior tech calls. | [`src/lib/sarvam/extract.ts`](src/lib/sarvam/extract.ts) | Live-verified (`200`, ~262 ms) |
+| 3 | **Sarvam Prism** | `sarvam-prism` (`POST /v2/systemone`) | **`/ask` →** `POST /api/ask`: scores each approved past repair (`noul`, threshold `0.60` via `SARVAM_PRISM_MATCH_THRESHOLD`) and rates urgency (`low`–`critical`); below threshold replies `"No past fix found, call a technician."` | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`; HIT `0.973–0.976`, MISS `0.021–0.041`) |
+| 4 | **Saaras** | `saaras:v4` (`POST /speech-to-text`, `mode="codemix"`) | **`/ask` →** `POST /api/repairs/transcribe` (`purpose="ask"`): transcribes spoken fault descriptions. **`/beta` →** `POST /api/beta/probe`: A/B compares `codemix + keyterms` vs plain `transcribe`. | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts), [`src/app/api/beta/probe/route.ts`](src/app/api/beta/probe/route.ts) | Live-verified (`200`, ~880 ms) |
+| 5 | **Dictate** | `POST /v2/dictate` (no trailing slash; snapshot `dictate-v1-2026-11-11`) | **`/record` →** `POST /api/repairs/transcribe` (`purpose="record"`): turns a technician's spoken repair note into clean, punctuated text before extraction while keeping raw `transcript` and original audio. | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts), [`src/app/api/repairs/transcribe/route.ts`](src/app/api/repairs/transcribe/route.ts) | Live-verified (`200`, `mode="codemix"`) |
+| 6 | **Mayura / Sarvam Translate** | `POST /translate` (`mayura:v1`, fallback `sarvam-translate:v1` + EN pivot) | **`/ask` →** `POST /api/ask`: translates approved records between Tamil and Hindi while masking/restoring machine names, part numbers, and measurements (cached per record & language). | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts) | Live-verified (`200`, token preservation & spacing verified) |
+| 7 | **Bulbul** | `bulbul:v4-flash` (`POST /text-to-speech`, fallback `bulbul:v3/shubh`) | **`/ask` →** `POST /api/ask` (served via `GET /api/tts/[translationId]`): speaks the localized safety warning first, then the approved fix. **`/training` →** `POST /api/studio/dub`: synthesizes fallback source audio if a repair has no recorded clip. | [`src/lib/sarvam/bulbul.ts`](src/lib/sarvam/bulbul.ts), [`src/app/api/ask/route.ts`](src/app/api/ask/route.ts), [`src/app/api/studio/dub/route.ts`](src/app/api/studio/dub/route.ts) | Live-verified (`200`, TA & HI MP3s) |
+| 8 | **Document AI** | `sarvam-vision-v1` (`/doc-ai/v1/job/extract`, `/status`, `/results`) | **`/logbook` →** `POST /api/logbook/scan`, `GET /api/logbook/[jobId]`, `POST /api/logbook/save`: scans old paper logbook photos/PDFs into editable draft records saved strictly as `status: "pending"` for owner approval. | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts), [`src/app/api/logbook/scan/route.ts`](src/app/api/logbook/scan/route.ts), [`src/app/api/logbook/[jobId]/route.ts`](src/app/api/logbook/[jobId]/route.ts), [`src/app/api/logbook/save/route.ts`](src/app/api/logbook/save/route.ts) | Code complete; key returned `200` on `/doc-ai/v1/capabilities`; end-to-end logbook image scan not yet live-tested |
+| 9 | **Voice Agents** | `POST https://apps.sarvam.ai/api/outbounds/v1/orgs/{org_id}/workspaces/{workspace_id}/outbounds` (`X-API-Key`) | **`/ask` →** `POST /api/voice-agent/call`: when no fix is found, calls *only* a consented senior technician. **Webhook →** `POST /api/voice-agent/webhook`: verifies secret token, extracts `role: "user"` turns with `sarvam-105b`, saves as `status: "pending"`. | [`src/lib/sarvam/voice-agents.ts`](src/lib/sarvam/voice-agents.ts), [`src/app/api/voice-agent/call/route.ts`](src/app/api/voice-agent/call/route.ts), [`src/app/api/voice-agent/webhook/route.ts`](src/app/api/voice-agent/webhook/route.ts) | Code + consent gate + webhook complete; returns `503` until separate `SARVAM_VA_*` workspace creds are set |
+| 10 | **Content Studio** | `POST https://api.sarvam.ai/dubbing/jobs` (`PUT` upload, `/start`, `/live-status`, `/export-status`) | **`/training` →** `POST /api/studio/dub`, `GET /api/studio/dub/[jobId]`: turns an approved repair's original audio (or Bulbul-synthesized source clip) into a dubbed training clip in another Indian language. | [`src/lib/sarvam/content-studio.ts`](src/lib/sarvam/content-studio.ts), [`src/app/api/studio/dub/route.ts`](src/app/api/studio/dub/route.ts), [`src/app/api/studio/dub/[jobId]/route.ts`](src/app/api/studio/dub/[jobId]/route.ts) | Code complete; key has Dubbing access (`404` on fake job ID, not `401`/`403`); full end-to-end dub job not yet live-tested |
+
+### Model Usage by Screen
+
+- **`/record` (Technician)** → **Dictate** (`mode="codemix"`) → **Sarvam 105B** (via **Token Factory**) → Confirm & save (original audio preserved)
+- **`/ask` (Worker)** → **Saaras v4** (voice fault input) → **Sarvam Prism** (match scoring + urgency) → **Mayura / Sarvam Translate** (protected tokens) → **Bulbul v4 Flash** (safety warning first); on no match → **Voice Agents** (consented senior tech call → webhook → **Sarvam 105B** → `pending` draft)
+- **`/logbook` (Technician / Owner)** → **Document AI** (`sarvam-vision-v1`) → Editable draft → Saved strictly as `pending`
+- **`/training` (Worker / Owner)** → **Sarvam 105B** (via **Token Factory**) grades practice answers + **Content Studio** (with **Bulbul** source fallback) creates dubbed training clips
+- **`/beta` (Technician / Owner)** → **Saaras v4** A/B mode probe + live telemetry for every call
 
 > **Notes on setup & manual fallback:**
 > - **Voice Agents (#9):** Requires a separate Sarvam Voice Agents workspace (`SARVAM_VA_API_KEY`, `SARVAM_VA_ORG_ID`, `SARVAM_VA_WORKSPACE_ID`, `SARVAM_VA_APP_ID`, `SARVAM_VA_APP_VERSION`, `SARVAM_VA_CONNECTION_ID`, `SARVAM_VA_AGENT_PHONE`, `SARVAM_VA_WEBHOOK_SECRET`). Point the workspace webhook to `https://<your-domain>/api/voice-agent/webhook?token=<SARVAM_VA_WEBHOOK_SECRET>`.
@@ -74,26 +82,28 @@ On Indian factory floors, decades of troubleshooting wisdom live inside a few se
 
 ```mermaid
 flowchart LR
-    subgraph Record["1 · Capture (Technician · Tamil)"]
-        A["Consent + 30s Mic<br/>(or Save Offline)"] --> B["Saaras v4 STT<br/>codemix + keyterms"]
-        B --> C["Sarvam-105B<br/>Strict JSON + Zod"]
-        C --> D["Technician Confirms"]
+    subgraph Record["1 · Capture (/record · /logbook)"]
+        A["Consent + 30s Mic<br/>(or Save Offline)"] --> B["Dictate (/v2/dictate)<br/>mode=codemix"]
+        B --> C["Sarvam-105B (Token Factory)<br/>Strict JSON + Zod"]
+        L1["Paper Logbook Photo/PDF"] --> L2["Document AI<br/>sarvam-vision-v1"]
+        L2 --> D["Confirm Drafts (pending)"]
+        C --> D
         D --> E[("Supabase Postgres<br/>+ Private Audio")]
     end
 
-    subgraph Ops["2 · Verify & Operate (Owner)"]
+    subgraph Ops["2 · Verify & Train (Owner & Worker)"]
         E --> F["Owner Approval Queue<br/>Play Original Audio"]
         F -->|Approved| G["Live Knowledge Base"]
-        G --> O["Insights · Repeat Alerts<br/>Expert Gaps · Downtime Cost<br/>Spare Parts · Training Mode"]
+        G --> O["Insights · Spare Parts<br/>Training (105B + Content Studio)"]
     end
 
-    subgraph Ask["3 · Resolve (Worker · Hindi)"]
-        H["Scan QR / Select Machine<br/>Voice or Typed Query"] --> I["Sarvam-105B Matcher<br/>Approved-Only · Max 3"]
+    subgraph Ask["3 · Resolve (/ask · Hindi)"]
+        H["Scan QR / Voice Query<br/>Saaras v4 (codemix)"] --> I["Sarvam Prism (/v2/systemone)<br/>Match Score + Urgency"]
         G --> I
-        I -->|Confident Match| J["Mayura v1 Translate<br/>ta-IN → hi-IN (cached)"]
+        I -->|">= 0.60 Match"| J["Mayura / Sarvam Translate<br/>Protected Tokens (cached)"]
         J --> K["Bulbul v4 Flash TTS<br/>Safety Warning First"]
         K --> L["Hindi Audio + Original Tamil"]
-        I -->|Uncertain / Empty| M["No past fix found,<br/>call a technician.<br/>+ Flag Open Fault"]
+        I -->|"< 0.60 / Empty"| M["No past fix found,<br/>call a technician.<br/>+ Consented Voice Agent Call"]
     end
 ```
 
@@ -101,7 +111,7 @@ flowchart LR
 
 ## Live Sarvam Benchmarks
 
-Verified end-to-end across all four production Sarvam AI endpoints (`0` failures, `0` fallbacks, live keys configured server-side):
+Verified end-to-end across the core live Sarvam AI endpoints (initial benchmark pass below + live `sarvam-prism` and `dictate` checks recorded above):
 
 | Pipeline Step | Model | Latency | Output Summary | Sample `request_id` |
 | :--- | :--- | ---: | :--- | :--- |
