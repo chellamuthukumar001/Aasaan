@@ -77,6 +77,10 @@ export function VoiceRecorder({
     let cancelled = false;
     loadClipOffline(draftKey).then((saved) => {
       if (cancelled || !saved || externalClip) return;
+      if (saved.blob.size < 1000) {
+        clearClipOffline(draftKey).catch(() => {});
+        return;
+      }
       const url = URL.createObjectURL(saved.blob);
       const recovered: RecordedClip = {
         blob: saved.blob,
@@ -124,7 +128,18 @@ export function VoiceRecorder({
   const stopRecording = useCallback(() => {
     const rec = mediaRecorderRef.current;
     if (rec && rec.state !== "inactive") {
+      try {
+        if (rec.state === "recording") {
+          rec.requestData();
+        }
+      } catch {
+        // ignore if requestData unsupported
+      }
       rec.stop();
+      setRecording(false);
+      // Do NOT stop stream tracks synchronously here — recorder.onstop cleans up
+      // AFTER the final audio chunk finishes flushing (prevents empty/truncated clips).
+      return;
     }
     setRecording(false);
     cleanupStreams();
@@ -150,58 +165,38 @@ export function VoiceRecorder({
       });
       streamRef.current = stream;
 
-      // Live RMS energy meter (detects silent mics & clipped background noise)
-      maxRmsRef.current = 0;
-      rmsSamplesRef.current = [];
-      try {
-        const AudioContextCtor =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext })
-            .webkitAudioContext;
-        const ctx = new AudioContextCtor();
-        audioCtxRef.current = ctx;
-        const src = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 512;
-        src.connect(analyser);
-        const data = new Uint8Array(analyser.fftSize);
-        const tick = () => {
-          analyser.getByteTimeDomainData(data);
-          let sumSq = 0;
-          for (let i = 0; i < data.length; i++) {
-            const v = (data[i] - 128) / 128;
-            sumSq += v * v;
-          }
-          const rms = Math.sqrt(sumSq / data.length);
-          if (rms > maxRmsRef.current) maxRmsRef.current = rms;
-          rmsSamplesRef.current.push(rms);
-          setLevel(Math.min(100, Math.round(rms * 320)));
-          rafRef.current = requestAnimationFrame(tick);
-        };
-        tick();
-      } catch {
-        // Level meter optional if AudioContext unavailable
-      }
-
+      // Create & start MediaRecorder FIRST before opening AudioContext (avoids
+      // mic contention on Android WebViews / mobile browsers).
       const preferredMime = pickBestMimeType();
-      const recorder = preferredMime
-        ? new MediaRecorder(stream, { mimeType: preferredMime })
-        : new MediaRecorder(stream);
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferredMime
+          ? new MediaRecorder(stream, { mimeType: preferredMime })
+          : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
 
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onerror = () => {
+        cleanupStreams();
+        setRecording(false);
+        setErrorMsg(
+          "Recording stopped unexpectedly. Please try again or type instead."
+        );
       };
       recorder.onstop = async () => {
         const rawMime = recorder.mimeType || preferredMime || "audio/webm";
-        const finalMime = rawMime.split(";")[0].trim().toLowerCase() || "audio/webm";
+        const finalMime =
+          rawMime.split(";")[0].trim().toLowerCase() || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: finalMime });
+        const elapsedMs = Date.now() - startTimeRef.current;
         const durationSec = Math.max(
           1,
-          Math.min(
-            MAX_RECORD_SECONDS,
-            Math.round((Date.now() - startTimeRef.current) / 1000)
-          )
+          Math.min(MAX_RECORD_SECONDS, Math.round(elapsedMs / 1000))
         );
 
         const samples = rmsSamplesRef.current;
@@ -209,7 +204,19 @@ export function VoiceRecorder({
           samples.length > 0
             ? samples.reduce((a, b) => a + b, 0) / samples.length
             : 0.05;
-        const looksSilent = maxRmsRef.current < 0.025 || blob.size < 1500;
+        const maxRms = maxRmsRef.current;
+
+        // Release mic & AudioContext cleanly ONLY after blob is assembled
+        cleanupStreams();
+
+        if (blob.size < 1000 || elapsedMs < 350) {
+          setErrorMsg(
+            "Recording was too short or empty. Tap the mic, speak for at least 1 second, then tap Stop."
+          );
+          return;
+        }
+
+        const looksSilent = maxRms < 0.025 || blob.size < 1500;
         const looksNoisy = avgRms > 0.35;
 
         const url = URL.createObjectURL(blob);
@@ -237,6 +244,42 @@ export function VoiceRecorder({
       setSecondsLeft(MAX_RECORD_SECONDS);
       setRecording(true);
       recorder.start(250);
+
+      // Optional live RMS energy meter (starts AFTER MediaRecorder)
+      maxRmsRef.current = 0;
+      rmsSamplesRef.current = [];
+      try {
+        const AudioContextCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        const ctx = new AudioContextCtor();
+        audioCtxRef.current = ctx;
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        const tick = () => {
+          analyser.getByteTimeDomainData(data);
+          let sumSq = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = (data[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / data.length);
+          if (rms > maxRmsRef.current) maxRmsRef.current = rms;
+          rmsSamplesRef.current.push(rms);
+          setLevel(Math.min(100, Math.round(rms * 320)));
+          rafRef.current = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch {
+        // Level meter optional if AudioContext unavailable
+      }
 
       timerRef.current = setInterval(() => {
         const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
