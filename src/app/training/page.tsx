@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import {
   Award,
   CheckCircle2,
+  Clapperboard,
+  Download,
   GraduationCap,
   Loader2,
   Send,
@@ -53,6 +55,14 @@ export default function TrainingPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<EvalResponse | null>(null);
+  const [dubTarget, setDubTarget] = useState<"ta-IN" | "hi-IN" | "en-IN">("hi-IN");
+  const [dubBusy, setDubBusy] = useState(false);
+  const [dubInfo, setDubInfo] = useState<{
+    jobId: string;
+    status: string;
+    exports: Array<{ export_type: string; target_language: string; status: string; download_url: string | null }>;
+  } | null>(null);
+  const [dubError, setDubError] = useState<string | null>(null);
 
   const loadAll = async () => {
     const r = await fetch("/api/training");
@@ -148,6 +158,50 @@ export default function TrainingPage() {
       await submitAnswer(answerText.trim());
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleGenerateDub = async () => {
+    if (!selected) return;
+    setDubBusy(true);
+    setDubError(null);
+    setDubInfo(null);
+    try {
+      const res = await fetch("/api/studio/dub", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repair_id: selected.repair_id, target_lang: dubTarget }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDubError(data.error || "Could not start Content Studio dubbing job.");
+        return;
+      }
+      setDubInfo({ jobId: data.job_id, status: data.status, exports: [] });
+    } catch {
+      setDubError("Network error while calling Content Studio API.");
+    } finally {
+      setDubBusy(false);
+    }
+  };
+
+  const handlePollDub = async () => {
+    if (!dubInfo) return;
+    setDubBusy(true);
+    try {
+      const res = await fetch(`/api/studio/dub/${encodeURIComponent(dubInfo.jobId)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setDubError(data.error || "Could not check job status.");
+        return;
+      }
+      setDubInfo({
+        jobId: dubInfo.jobId,
+        status: data.liveStatus || "in_progress",
+        exports: data.exports || [],
+      });
+    } finally {
+      setDubBusy(false);
     }
   };
 
@@ -428,6 +482,83 @@ export default function TrainingPage() {
                 Practice Another Fault
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Step 10: Content Studio Dubbing (turns approved repair into dubbed training clip) */}
+        {selected && (user.role === "owner" || user.role === "technician") && (
+          <div className="card-elevated space-y-2.5 rounded-2xl p-4">
+            <div className="flex items-center gap-2 text-xs font-black text-[#141845]">
+              <Clapperboard className="h-4 w-4 text-[#f5820d]" />
+              Content Studio — Dubbed Training Clip
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Creates an async dubbed audio & subtitle training clip via{" "}
+              <code>POST /dubbing/jobs</code> from <b>{selected.record_code}</b>.
+            </p>
+            <div className="flex gap-2">
+              <select
+                value={dubTarget}
+                onChange={(e) => setDubTarget(e.target.value as "ta-IN" | "hi-IN" | "en-IN")}
+                className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold"
+              >
+                <option value="hi-IN">Hindi (hi-IN)</option>
+                <option value="ta-IN">Tamil (ta-IN)</option>
+                <option value="en-IN">English (en-IN)</option>
+              </select>
+              <button
+                type="button"
+                disabled={dubBusy}
+                onClick={handleGenerateDub}
+                className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#141845] text-xs font-extrabold text-white disabled:opacity-60"
+              >
+                {dubBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#f5820d]" />
+                ) : (
+                  <Clapperboard className="h-3.5 w-3.5 text-[#f5820d]" />
+                )}
+                Create Dubbed Clip
+              </button>
+            </div>
+            {dubError && (
+              <div className="rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-700">
+                {dubError}
+              </div>
+            )}
+            {dubInfo && (
+              <div className="space-y-1.5 rounded-xl bg-[#f6f5f1] p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#141845]">
+                    Status: <span className="uppercase">{dubInfo.status}</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={dubBusy}
+                    onClick={handlePollDub}
+                    className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#141845] ring-1 ring-slate-200"
+                  >
+                    Refresh Status
+                  </button>
+                </div>
+                <div className="font-mono text-[10px] text-slate-500">
+                  job: {dubInfo.jobId}
+                </div>
+                {dubInfo.exports
+                  .filter((e) => e.download_url)
+                  .map((e) => (
+                    <a
+                      key={e.export_type}
+                      href={e.download_url!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download {e.export_type.toUpperCase()} ({e.target_language})
+                    </a>
+                  ))}
+              </div>
+            )}
           </div>
         )}
 

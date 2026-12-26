@@ -7,6 +7,7 @@ import {
   BarChart3,
   CheckSquare,
   CloudOff,
+  FileScan,
   FlaskConical,
   GraduationCap,
   MessageSquareText,
@@ -265,11 +266,11 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Utility row: Approval, Offline Queue, Beta Lab */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Utility row: Approval, Logbook Scan, Offline Queue, Beta Lab */}
+        <div className="grid grid-cols-4 gap-2">
           <Link
             href="/approve"
-            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-center transition active:scale-[0.98]"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
           >
             <div className="relative">
               <CheckSquare className="h-5 w-5 text-emerald-700" />
@@ -285,8 +286,18 @@ export default function HomePage() {
           </Link>
 
           <Link
+            href="/logbook"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
+          >
+            <FileScan className="h-5 w-5 text-[#141845]" />
+            <span className="text-[10px] font-extrabold text-[#141845]">
+              Logbook
+            </span>
+          </Link>
+
+          <Link
             href="/offline"
-            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-center transition active:scale-[0.98]"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
           >
             <div className="relative">
               <CloudOff className="h-5 w-5 text-[#f5820d]" />
@@ -297,13 +308,13 @@ export default function HomePage() {
               )}
             </div>
             <span className="text-[10px] font-extrabold text-[#141845]">
-              Offline Queue
+              Offline
             </span>
           </Link>
 
           <Link
             href="/beta"
-            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-center transition active:scale-[0.98]"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
           >
             <FlaskConical className="h-5 w-5 text-indigo-700" />
             <span className="text-[10px] font-extrabold text-[#141845]">
