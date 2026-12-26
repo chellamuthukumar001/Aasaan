@@ -18,6 +18,7 @@ import { SafetyBanner } from "@/components/SafetyBanner";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
+import { getDubbingLanguages, type LangCode } from "@/lib/languages";
 import { clearClipOffline } from "@/lib/offline-queue";
 import type { TrainingAttempt } from "@/lib/types";
 
@@ -55,7 +56,7 @@ export default function TrainingPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<EvalResponse | null>(null);
-  const [dubTarget, setDubTarget] = useState<"ta-IN" | "hi-IN" | "en-IN">("hi-IN");
+  const [dubTarget, setDubTarget] = useState<LangCode>("hi-IN");
   const [dubBusy, setDubBusy] = useState(false);
   const [dubInfo, setDubInfo] = useState<{
     jobId: string;
@@ -499,12 +500,14 @@ export default function TrainingPage() {
             <div className="flex gap-2">
               <select
                 value={dubTarget}
-                onChange={(e) => setDubTarget(e.target.value as "ta-IN" | "hi-IN" | "en-IN")}
-                className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold"
+                onChange={(e) => setDubTarget(e.target.value as LangCode)}
+                className="min-h-[40px] max-w-[165px] rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900"
               >
-                <option value="hi-IN">Hindi (hi-IN)</option>
-                <option value="ta-IN">Tamil (ta-IN)</option>
-                <option value="en-IN">English (en-IN)</option>
+                {getDubbingLanguages().map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label} ({l.nativeLabel})
+                  </option>
+                ))}
               </select>
               <button
                 type="button"

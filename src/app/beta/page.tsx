@@ -15,7 +15,7 @@ import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
-import type { LangCode } from "@/lib/languages";
+import { LANGUAGE_LIST, type LangCode } from "@/lib/languages";
 import type { CapabilitySummary } from "@/lib/telemetry";
 import type { BetaFeedbackEntry, SarvamTelemetryEntry } from "@/lib/types";
 
@@ -307,11 +307,13 @@ export default function BetaLabPage() {
             <select
               value={probeLang}
               onChange={(e) => setProbeLang(e.target.value as LangCode)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold"
+              className="max-w-[130px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-900"
             >
-              <option value="ta-IN">TA</option>
-              <option value="hi-IN">HI</option>
-              <option value="en-IN">EN</option>
+              {LANGUAGE_LIST.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.shortLabel} · {l.label}
+                </option>
+              ))}
             </select>
           </div>
 

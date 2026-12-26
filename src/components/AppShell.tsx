@@ -16,7 +16,12 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { getLangConfig, LANGUAGE_LIST, type LangCode } from "@/lib/languages";
+import {
+  getLangConfig,
+  LANGUAGE_LIST,
+  QUICK_HEADER_LANGUAGES,
+  type LangCode,
+} from "@/lib/languages";
 import { listOfflineNotes } from "@/lib/offline-queue";
 import type { SessionUser } from "@/lib/types";
 
@@ -176,9 +181,9 @@ export function AppShell({
               </Link>
             )}
 
-            {/* Compact Language Switcher */}
-            <div className="flex rounded-xl border border-[#141845]/10 bg-[#f2f1ec] p-0.5">
-              {LANGUAGE_LIST.map((l) => (
+            {/* Compact Language Switcher (TA/HI/EN quick pills + all 23 Indian languages dropdown) */}
+            <div className="flex items-center rounded-xl border border-[#141845]/10 bg-[#f2f1ec] p-0.5">
+              {QUICK_HEADER_LANGUAGES.map((l) => (
                 <button
                   key={l.code}
                   type="button"
@@ -199,6 +204,35 @@ export function AppShell({
                   {l.shortLabel}
                 </button>
               ))}
+              <select
+                aria-label="Choose any Indian language"
+                value={lang}
+                onChange={(e) => {
+                  const next = e.target.value as LangCode;
+                  onLangChange(next);
+                  try {
+                    localStorage.setItem("aasaan_lang", next);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                title={`All ${LANGUAGE_LIST.length} Indian languages`}
+                className={`ml-0.5 max-w-[66px] cursor-pointer rounded-lg border-0 bg-transparent px-1 py-1 text-[10px] font-extrabold outline-none transition ${
+                  !["ta-IN", "hi-IN", "en-IN"].includes(lang)
+                    ? "bg-[#141845] text-white shadow-sm"
+                    : "text-slate-600 hover:text-[#141845]"
+                }`}
+              >
+                {LANGUAGE_LIST.map((l) => (
+                  <option
+                    key={l.code}
+                    value={l.code}
+                    className="bg-white text-slate-900"
+                  >
+                    {l.shortLabel} · {l.label} ({l.nativeLabel})
+                  </option>
+                ))}
+              </select>
             </div>
 
             {user && (

@@ -22,7 +22,12 @@ import { SafetyBanner } from "@/components/SafetyBanner";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { VoiceRecorder, type RecordedClip } from "@/components/VoiceRecorder";
-import { getLangConfig, isValidLang, type LangCode } from "@/lib/languages";
+import {
+  getLangConfig,
+  isValidLang,
+  LANGUAGE_LIST,
+  type LangCode,
+} from "@/lib/languages";
 import { clearClipOffline, enqueueOfflineNote } from "@/lib/offline-queue";
 import type { Machine, RepairRecord } from "@/lib/types";
 
@@ -377,9 +382,11 @@ function RecordPageInner() {
                   onChange={(e) => setSpeakLangOverride(e.target.value as LangCode)}
                   className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900"
                 >
-                  <option value="ta-IN">தமிழ் (Tamil)</option>
-                  <option value="hi-IN">हिन्दी (Hindi)</option>
-                  <option value="en-IN">English</option>
+                  {LANGUAGE_LIST.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.nativeLabel} ({l.label})
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

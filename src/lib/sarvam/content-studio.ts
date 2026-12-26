@@ -9,6 +9,7 @@
 //       3. POST https://api.sarvam.ai/dubbing/jobs/{job_id}/start
 //       4. GET  https://api.sarvam.ai/dubbing/jobs/{job_id}/live-status
 //       5. GET  https://api.sarvam.ai/dubbing/jobs/{job_id}/export-status
+import { toDubbingLangCode } from "../languages";
 import {
   assertSarvamApiKey,
   emitTelemetry,
@@ -47,8 +48,8 @@ export async function createAndStartDubbingJob(params: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      src_lang: params.sourceLang,
-      target_langs: params.targetLangs,
+      src_lang: toDubbingLangCode(params.sourceLang),
+      target_langs: params.targetLangs.map(toDubbingLangCode),
       export_options: ["audio", "srt"],
       voice_cloning: true,
       num_speakers: 1,

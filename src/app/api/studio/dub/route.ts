@@ -3,7 +3,8 @@ import { z } from "zod";
 import { handleApiError } from "@/lib/api-utils";
 import { requireRole } from "@/lib/auth";
 import { getRepairById } from "@/lib/db";
-import { isValidLang, type LangCode } from "@/lib/languages";
+import { getLangConfig, isValidLang, type LangCode } from "@/lib/languages";
+import { LangCodeSchema } from "@/lib/schemas";
 import { synthesizeWithBulbul } from "@/lib/sarvam/bulbul";
 import { createAndStartDubbingJob } from "@/lib/sarvam/content-studio";
 import { readAudioObject } from "@/lib/storage";
@@ -11,7 +12,7 @@ import { logSarvamTelemetry } from "@/lib/telemetry";
 
 const DubRequestSchema = z.object({
   repair_id: z.string().min(1),
-  target_lang: z.enum(["ta-IN", "hi-IN", "en-IN"]),
+  target_lang: LangCodeSchema,
 });
 
 export async function POST(req: Request) {
@@ -37,9 +38,26 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!getLangConfig(parsed.data.target_lang).supportsDubbing) {
+      return NextResponse.json(
+        {
+          error: `Content Studio dubbing does not yet support ${getLangConfig(parsed.data.target_lang).label}.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const sourceLang: LangCode = isValidLang(repair.language)
       ? repair.language
       : "ta-IN";
+    if (!getLangConfig(sourceLang).supportsDubbing) {
+      return NextResponse.json(
+        {
+          error: `Source language ${getLangConfig(sourceLang).label} is not yet supported by Content Studio dubbing.`,
+        },
+        { status: 400 }
+      );
+    }
     if (sourceLang === parsed.data.target_lang) {
       return NextResponse.json(
         { error: "Pick a different target language than the source recording." },

@@ -25,6 +25,13 @@ export async function synthesizeWithBulbul(params: {
 }> {
   const apiKey = assertSarvamApiKey();
   const langCfg = getLangConfig(params.targetLang);
+  if (!langCfg.supportsTts) {
+    throw new SarvamError(
+      `Voice playback is not yet supported on Bulbul for ${langCfg.label}. Read the translated text below instead.`,
+      400,
+      "TTS_LANG_UNSUPPORTED"
+    );
+  }
   const safeText = params.text.trim().slice(0, 2400);
   if (!safeText) {
     throw new SarvamError(

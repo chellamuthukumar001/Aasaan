@@ -4,6 +4,7 @@
 //    PROTECTING machine names, part numbers (e.g. 6205, SKF-6205-2RS), and
 //    measurements (e.g. 45 min, 12 mm, 24V, 1800 RPM, ISO 46).
 import { env } from "../env";
+import { getLangConfig, normalizeLangCode } from "../languages";
 import {
   assertSarvamApiKey,
   emitTelemetry,
@@ -185,8 +186,15 @@ export async function translateText(params: {
     return clean;
   }
 
-  const primary = env.sarvamTranslateModel();
+  const srcNorm = normalizeLangCode(params.sourceLang);
+  const tgtNorm = normalizeLangCode(params.targetLang);
+  const canUseMayura =
+    (!srcNorm || getLangConfig(srcNorm).supportsMayura) &&
+    (!tgtNorm || getLangConfig(tgtNorm).supportsMayura);
+
   const fallback = env.sarvamTranslateFallbackModel();
+  // Route directly to sarvam-translate:v1 for the 12 scheduled languages outside Mayura's 11 core set.
+  const primary = canUseMayura ? env.sarvamTranslateModel() : fallback;
   const maxChunk = primary.startsWith("mayura") ? 950 : 1900;
   const chunks = chunkText(masked, maxChunk);
 

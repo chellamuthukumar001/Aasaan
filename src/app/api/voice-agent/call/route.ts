@@ -4,6 +4,8 @@ import { handleApiError } from "@/lib/api-utils";
 import { requireSession } from "@/lib/auth";
 import { getMachineById } from "@/lib/db";
 import { env } from "@/lib/env";
+import { getLangConfig } from "@/lib/languages";
+import { LangCodeSchema } from "@/lib/schemas";
 import {
   getVoiceAgentConfig,
   placeConsentedOutboundCall,
@@ -19,7 +21,7 @@ const CallRequestSchema = z.object({
   consent_confirmed: z.literal(true, {
     message: "You must confirm the technician consented to receive AI calls.",
   }),
-  language: z.enum(["ta-IN", "hi-IN", "en-IN"]).default("ta-IN"),
+  language: LangCodeSchema.default("ta-IN"),
 });
 
 export async function GET() {
@@ -79,12 +81,7 @@ export async function POST(req: Request) {
       ? `${origin}/api/voice-agent/webhook?token=${encodeURIComponent(cfg.webhookSecret)}`
       : `${origin}/api/voice-agent/webhook`;
 
-    const languageName =
-      parsed.data.language === "ta-IN"
-        ? "Tamil"
-        : parsed.data.language === "hi-IN"
-          ? "Hindi"
-          : "English";
+    const languageName = getLangConfig(parsed.data.language).label;
 
     const result = await placeConsentedOutboundCall({
       recipientPhone: parsed.data.recipient_phone,

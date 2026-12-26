@@ -16,6 +16,7 @@ import {
   SAFETY_BANNER_TEXT,
   type LangCode,
 } from "@/lib/languages";
+import { LangCodeSchema } from "@/lib/schemas";
 import { synthesizeWithBulbul } from "@/lib/sarvam/bulbul";
 import { scoreRepairsWithPrism } from "@/lib/sarvam/prism";
 import { translateText } from "@/lib/sarvam/translate";
@@ -26,8 +27,8 @@ const AskRequestSchema = z.object({
   machine_id: z.string().optional(),
   qr_id: z.string().optional(),
   query: z.string().trim().min(2).max(1000),
-  language: z.enum(["ta-IN", "hi-IN", "en-IN"]).default("hi-IN"),
-  reply_language: z.enum(["ta-IN", "hi-IN", "en-IN"]).optional(),
+  language: LangCodeSchema.default("hi-IN"),
+  reply_language: LangCodeSchema.optional(),
 });
 
 export async function POST(req: Request) {
@@ -168,22 +169,24 @@ export async function POST(req: Request) {
           let ttsAudioPath: string | null = null;
           let ttsAudioMime: string | null = null;
 
-          try {
-            const tts = await synthesizeWithBulbul({
-              text: spokenText,
-              targetLang: replyLang,
-              onTelemetry,
-            });
-            const ttsKey = `workshops/${session.workshopId}/tts/${repair.id}-${replyLang}.${tts.extension}`;
-            ttsAudioPath = await uploadAudioObject({
-              storagePath: ttsKey,
-              buffer: tts.audioBuffer,
-              contentType: tts.mimeType,
-            });
-            ttsAudioMime = tts.mimeType;
-          } catch (ttsErr) {
-            console.warn("[ask.tts] failed:", ttsErr);
-            ttsFailed = true;
+          if (replyCfg.supportsTts) {
+            try {
+              const tts = await synthesizeWithBulbul({
+                text: spokenText,
+                targetLang: replyLang,
+                onTelemetry,
+              });
+              const ttsKey = `workshops/${session.workshopId}/tts/${repair.id}-${replyLang}.${tts.extension}`;
+              ttsAudioPath = await uploadAudioObject({
+                storagePath: ttsKey,
+                buffer: tts.audioBuffer,
+                contentType: tts.mimeType,
+              });
+              ttsAudioMime = tts.mimeType;
+            } catch (ttsErr) {
+              console.warn("[ask.tts] failed:", ttsErr);
+              ttsFailed = true;
+            }
           }
 
           cached = await upsertCachedTranslation({
@@ -202,7 +205,7 @@ export async function POST(req: Request) {
           console.warn("[ask.translate] failed:", txErr);
           translationFailed = true;
         }
-      } else if (!cached.tts_audio_path) {
+      } else if (!cached.tts_audio_path && replyCfg.supportsTts) {
         // Retry TTS generation if previous attempt had failed
         try {
           const spokenParts = [

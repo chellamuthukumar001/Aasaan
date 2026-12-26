@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALL_LANG_CODES } from "./languages";
 
 export const UserRoleSchema = z.enum(["technician", "worker", "owner"]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
@@ -6,7 +7,7 @@ export type UserRole = z.infer<typeof UserRoleSchema>;
 export const RepairStatusSchema = z.enum(["pending", "approved", "rejected"]);
 export type RepairStatus = z.infer<typeof RepairStatusSchema>;
 
-export const LangCodeSchema = z.enum(["ta-IN", "hi-IN", "en-IN"]);
+export const LangCodeSchema = z.enum(ALL_LANG_CODES);
 
 // Strict extraction schema matching the Repair contract.
 // Anything not explicitly spoken MUST be null (never invented).

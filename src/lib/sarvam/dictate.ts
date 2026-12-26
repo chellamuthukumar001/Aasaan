@@ -8,6 +8,7 @@
 //    to collapse surrounding Tamil words into a single term (`20261226_efe89eaa...`).
 //    Calling Dictate cleanly with `mode="codemix"` preserved every word, digit,
 //    and machine name with clean punctuation (`20261226_e1a08d5d...`).
+import { normalizeLangCode, toDictateLangCode } from "../languages";
 import {
   assertSarvamApiKey,
   emitTelemetry,
@@ -46,9 +47,9 @@ export async function dictateRepairNote(params: {
     params.filename || "repair.webm"
   );
   // Per docs: omit language_code if unknown (empty string returns 400).
-  // Odia code on Dictate is `or-IN`; our app uses ta-IN, hi-IN, en-IN (all identical).
+  // Odia code on Dictate MUST be `or-IN` (REST STT/TTS/Translate use `od-IN`).
   if (params.languageCode && params.languageCode !== "unknown") {
-    form.append("language_code", params.languageCode);
+    form.append("language_code", toDictateLangCode(params.languageCode));
   }
   form.append("mode", "codemix");
 
@@ -123,7 +124,11 @@ export async function dictateRepairNote(params: {
     model,
     text: cleanedText,
     transcript: rawTranscript,
-    languageCode: data.language_code || params.languageCode || null,
+    languageCode:
+      normalizeLangCode(data.language_code) ||
+      data.language_code ||
+      params.languageCode ||
+      null,
     degraded: data.degraded ?? null,
     latencyMs,
   };

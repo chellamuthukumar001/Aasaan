@@ -13,7 +13,11 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
-import type { LangCode } from "@/lib/languages";
+import {
+  isValidLang,
+  LANGUAGE_LIST,
+  type LangCode,
+} from "@/lib/languages";
 import type { Machine } from "@/lib/types";
 
 interface DraftRow {
@@ -135,8 +139,7 @@ export default function LogbookPage() {
     setSaving(true);
     setError(null);
     try {
-      const langSave: LangCode =
-        docLang === "hi-IN" ? "hi-IN" : docLang === "en-IN" ? "en-IN" : "ta-IN";
+      const langSave: LangCode = isValidLang(docLang) ? docLang : "ta-IN";
       const res = await fetch("/api/logbook/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -243,12 +246,14 @@ export default function LogbookPage() {
               <select
                 value={docLang}
                 onChange={(e) => setDocLang(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold"
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900"
               >
                 <option value="indic">Indic (Auto)</option>
-                <option value="ta-IN">Tamil (ta-IN)</option>
-                <option value="hi-IN">Hindi (hi-IN)</option>
-                <option value="en-IN">English (en-IN)</option>
+                {LANGUAGE_LIST.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label} ({l.nativeLabel})
+                  </option>
+                ))}
               </select>
             </div>
           </div>

@@ -53,7 +53,12 @@ Every Sarvam AI product has one clear job inside Aasaan, kept strictly on the se
 > **Notes on setup & manual fallback:**
 > - **Voice Agents (#9):** Requires a separate Sarvam Voice Agents workspace (`SARVAM_VA_API_KEY`, `SARVAM_VA_ORG_ID`, `SARVAM_VA_WORKSPACE_ID`, `SARVAM_VA_APP_ID`, `SARVAM_VA_APP_VERSION`, `SARVAM_VA_CONNECTION_ID`, `SARVAM_VA_AGENT_PHONE`, `SARVAM_VA_WEBHOOK_SECRET`). Point the workspace webhook to `https://<your-domain>/api/voice-agent/webhook?token=<SARVAM_VA_WEBHOOK_SECRET>`.
 > - **Content Studio (#10) manual option:** If you want visual video captions/avatars instead of audio dubbing, export the approved repair transcript & audio from Aasaan, upload it inside the Sarvam Content Studio web UI, choose the target Indian language (`hi-IN` / `ta-IN`), and share the exported clip with trainees.
-> - **Odia language code note:** Docs use `od-IN` on REST STT/TTS/Translate/Doc AI vs `or-IN` on Dictate/Dubbing/Realtime (Aasaan currently supports `ta-IN`, `hi-IN`, and `en-IN`).
+> - **All 23 Indian languages (22 scheduled + Indian English):** Aasaan supports `ta-IN`, `hi-IN`, `en-IN`, `te-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `bn-IN`, `gu-IN`, `pa-IN`, `od-IN`, `as-IN`, `ur-IN`, `ne-IN`, `kok-IN`, `ks-IN`, `sd-IN`, `sa-IN`, `sat-IN`, `mni-IN`, `brx-IN`, `mai-IN`, and `doi-IN` in [`src/lib/languages.ts`](src/lib/languages.ts).
+>   - **Saaras v4 & Dictate (STT):** all **23** languages (`od-IN` auto-mapped to `or-IN` for Dictate).
+>   - **Translate:** all **23** languages (`mayura:v1` for the 11 core languages; auto-routed directly to `sarvam-translate:v1` for the other 12).
+>   - **Bulbul TTS:** **11** core languages (`ta`, `hi`, `en`, `te`, `kn`, `ml`, `mr`, `bn`, `gu`, `pa`, `od`); the other 12 show translated text cleanly with a note.
+>   - **Content Studio Dubbing:** **12** Indian languages (11 core + `as-IN`; `od-IN` auto-mapped to `or-IN`).
+>   - **UI chrome:** full native UI strings for `TA`, `HI`, `EN`; regional safety warnings and English chrome for the remaining 20 languages via the header dropdown.
 > - **Dictate gotcha:** Do not add a trailing slash to `/v2/dictate` (returns `307` to `http://`), and omit `language_code` rather than passing `""`. Overlapping multi-word `vocabulary` terms can swallow adjacent Tamil words, so Aasaan calls Dictate cleanly with `mode="codemix"`.
 
 ---

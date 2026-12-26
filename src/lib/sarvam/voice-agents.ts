@@ -58,7 +58,7 @@ export async function placeConsentedOutboundCall(params: {
   machineId: string;
   machineName: string;
   faultQuery: string;
-  languageName: "Tamil" | "Hindi" | "English";
+  languageName: string;
   webhookUrl?: string;
 }): Promise<{ attemptId: string }> {
   if (!params.consentGiven) {
