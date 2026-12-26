@@ -215,6 +215,76 @@ button.card-elevated:hover {
   animation: halo-spin 18s linear infinite;
 }
 
+@keyframes orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-orbit-cw {
+  transform-origin: center;
+  animation: orbit-cw 34s linear infinite;
+}
+
+.animate-orbit-ccw {
+  transform-origin: center;
+  animation: orbit-ccw 26s linear infinite;
+}
+
+@keyframes wave-dash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+.animate-wave-dash {
+  stroke-dasharray: 28 12;
+  animation: wave-dash 5s linear infinite;
+}
+
+@keyframes bob-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes bob-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 9px, 0);
+  }
+}
+
+.animate-bob-a {
+  animation: bob-a 5.6s ease-in-out infinite;
+}
+
+.animate-bob-b {
+  animation: bob-b 6.4s ease-in-out -1.8s infinite;
+}
+
 @keyframes script-fade {
   0% {
     opacity: 0;
@@ -292,6 +362,11 @@ button.card-elevated:hover {
   .animate-orb-delayed,
   .wave-bar,
   .animate-halo-spin,
+  .animate-orbit-cw,
+  .animate-orbit-ccw,
+  .animate-wave-dash,
+  .animate-bob-a,
+  .animate-bob-b,
   .animate-script-fade {
     animation: none !important;
   }
