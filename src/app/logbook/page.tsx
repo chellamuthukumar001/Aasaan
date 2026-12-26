@@ -222,13 +222,18 @@ export default function LogbookPage() {
               <select
                 value={machineId}
                 onChange={(e) => setMachineId(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold"
+                disabled={machines.length === 0}
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-900"
               >
-                {machines.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
+                {machines.length === 0 ? (
+                  <option value="">Loading machines…</option>
+                ) : (
+                  machines.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>

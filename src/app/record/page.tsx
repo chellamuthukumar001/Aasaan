@@ -515,7 +515,7 @@ function RecordPageInner() {
               capability="extract"
               model={extractMeta.model}
               requestId={extractMeta.requestId}
-              label="Beta test: rate Saaras + Sarvam-105B extraction"
+              label="Beta test: rate Dictate + Sarvam-105B extraction"
             />
           </div>
         )}

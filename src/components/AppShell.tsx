@@ -83,7 +83,10 @@ export function AppShell({
     { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
     {
       href: user?.role === "worker" ? "/ask" : "/record",
-      label: user?.role === "worker" ? "Ask" : "Record",
+      label:
+        pathname.startsWith("/ask") || user?.role === "worker"
+          ? "Ask"
+          : "Record",
       icon: Mic,
       match: (p: string) => p.startsWith("/record") || p.startsWith("/ask"),
     },

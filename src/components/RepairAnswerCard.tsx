@@ -63,9 +63,12 @@ export function RepairAnswerCard({
   const displaySymptom = match.translated?.symptom || match.original.symptom;
   const displayCause = match.translated?.cause || match.original.cause;
   const displayFix = match.translated?.fix || match.original.fix;
-  const displayParts =
+  const rawParts =
     match.translated?.parts ||
     (match.parts.length > 0 ? match.parts.join(", ") : null);
+  const displayParts = rawParts
+    ? rawParts.replace(/`/g, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim()
+    : null;
 
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

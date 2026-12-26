@@ -57,9 +57,12 @@ function restoreTechnicalTokens(
   let out = translated;
   for (const [key, val] of tokens.entries()) {
     const flexible = key.replace(/_/g, "\\s?_\\s?");
-    out = out.replace(new RegExp(flexible, "gi"), ` ${val} `);
+    out = out.replace(new RegExp(`\`?\\s*${flexible}\\s*\`?`, "gi"), ` ${val} `);
   }
-  return out.replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?।])/g, "$1").trim();
+  return out
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:!?।])/g, "$1")
+    .trim();
 }
 
 function chunkText(text: string, maxLen: number): string[] {
@@ -172,6 +175,15 @@ export async function translateText(params: {
     clean,
     params.preserveTerms || []
   );
+
+  // If the entire string consists solely of protected technical tokens (e.g. SKU/part lists),
+  // skip the MT round-trip so placeholders are never mangled or wrapped in backticks.
+  const withoutTokens = masked
+    .replace(/__AASAAN_TK_\d+__/g, "")
+    .replace(/[\s,.;:!?()\-/#]+/g, "");
+  if (tokens.size > 0 && withoutTokens.length === 0) {
+    return clean;
+  }
 
   const primary = env.sarvamTranslateModel();
   const fallback = env.sarvamTranslateFallbackModel();

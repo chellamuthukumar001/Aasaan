@@ -24,6 +24,11 @@ export function VideoSplash() {
   const dismiss = useCallback(() => {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
+    try {
+      sessionStorage.setItem("aasaan_splash_v3_seen", "1");
+    } catch {
+      // ignore storage restrictions
+    }
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -33,6 +38,18 @@ export function VideoSplash() {
   }, []);
 
   useEffect(() => {
+    // Skip on subsequent full-page reloads in the same tab session;
+    // Replay Intro on /login removes this key so users can watch again.
+    try {
+      if (sessionStorage.getItem("aasaan_splash_v3_seen") === "1") {
+        dismissedRef.current = true;
+        const t = setTimeout(() => setVisible(false), 0);
+        return () => clearTimeout(t);
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+
     const vid = videoRef.current;
     if (vid) {
       vid.muted = true;
