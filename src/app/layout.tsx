@@ -31,7 +31,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#1B1C4B",
+  themeColor: "#141845",
 };
 
 export default function RootLayout({
@@ -41,10 +41,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen overflow-x-hidden overscroll-none bg-[#F8F8FB] antialiased selection:bg-orange-200 selection:text-[#1B1C4B]">
+      <body className="min-h-screen overflow-x-hidden overscroll-none antialiased selection:bg-amber-200 selection:text-[#141845]">
+        <div className="app-bg-layer no-print" aria-hidden="true" />
         <PwaRegistrar />
         <VideoSplash />
-        <div className="min-h-screen">{children}</div>
+        <div className="relative z-10 min-h-screen">{children}</div>
       </body>
     </html>
   );

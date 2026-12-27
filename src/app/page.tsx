@@ -6,18 +6,15 @@ import {
   AlertTriangle,
   BarChart3,
   CheckSquare,
-  ChevronDown,
   CloudOff,
   FileScan,
   FlaskConical,
   GraduationCap,
-  LayoutGrid,
   MessageSquareText,
   Mic,
   Package,
   QrCode,
   ShieldAlert,
-  UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
@@ -29,17 +26,22 @@ interface HomeStats {
   pendingCount: number;
   openFaultCount: number;
   repeatFaultCount: number;
+  singleExpertMachines: number;
+  totalDowntimeCost: number;
+  currencySymbol: string;
 }
 
 export default function HomePage() {
   const { user, lang, setLang, loading } = useSessionLang();
   const cfg = getLangConfig(lang);
   const [offlineCount, setOfflineCount] = useState(0);
-  const [manageExpanded, setManageExpanded] = useState(false);
   const [stats, setStats] = useState<HomeStats>({
     pendingCount: 0,
     openFaultCount: 0,
     repeatFaultCount: 0,
+    singleExpertMachines: 0,
+    totalDowntimeCost: 0,
+    currencySymbol: "₹",
   });
 
   useEffect(() => {
@@ -52,9 +54,7 @@ export default function HomePage() {
     if (!user) return;
     let cancelled = false;
     Promise.all([
-      user.role !== "worker"
-        ? fetch("/api/insights").then((r) => (r.ok ? r.json() : null))
-        : Promise.resolve(null),
+      fetch("/api/insights").then((r) => (r.ok ? r.json() : null)),
       user.role !== "worker"
         ? fetch("/api/repairs?status=pending").then((r) =>
             r.ok ? r.json() : { repairs: [] }
@@ -72,6 +72,9 @@ export default function HomePage() {
             (f: { status: string }) => f.status === "open"
           ).length,
           repeatFaultCount: ins?.summary?.repeatFaultCount || 0,
+          singleExpertMachines: ins?.summary?.singleExpertMachines || 0,
+          totalDowntimeCost: ins?.summary?.totalDowntimeCost || 0,
+          currencySymbol: ins?.summary?.currencySymbol || "₹",
         });
       })
       .catch(() => {});
@@ -86,181 +89,241 @@ export default function HomePage() {
 
   const canRecord = user.role === "technician" || user.role === "owner";
 
-  const manageLinks = [
-    {
-      href: "/approve",
-      label: "Approvals & Danger",
-      icon: CheckSquare,
-      badge: stats.pendingCount > 0 ? stats.pendingCount : undefined,
-    },
-    { href: "/changes", label: "Changes & Review", icon: AlertTriangle },
-    { href: "/retire", label: "Retirement Mode", icon: UserCheck },
-    { href: "/machines", label: "Machines & QR", icon: QrCode },
-    { href: "/insights", label: "Insights", icon: BarChart3 },
-    { href: "/parts", label: "Spare Parts", icon: Package },
-    { href: "/logbook", label: "Scan Logbook", icon: FileScan },
-    { href: "/training", label: "Training Mode", icon: GraduationCap },
-    {
-      href: "/offline",
-      label: "Offline Queue",
-      icon: CloudOff,
-      badge: offlineCount > 0 ? offlineCount : undefined,
-    },
-    ...(user.isBetaTester
-      ? [{ href: "/beta", label: "Beta Lab", icon: FlaskConical }]
-      : []),
-  ];
-
   return (
     <AppShell user={user} lang={lang} onLangChange={setLang}>
       <div className="space-y-4">
-        {/* Clean Workshop Header */}
-        <section className="rounded-2xl border border-[#E2E5EF] bg-white p-4">
-          <div className="text-xs font-bold uppercase tracking-wide text-[#F28C28]">
-            {user.workshopName}
+        {/* Sleek Workshop Banner */}
+        <div className="card-elevated flex items-center justify-between gap-3 rounded-3xl px-4 py-3.5">
+          <div className="min-w-0">
+            <div className="truncate text-[11px] font-black uppercase tracking-wider text-[#f5820d]">
+              {user.workshopName}
+            </div>
+            <div className="truncate text-lg font-black text-[#141845]">
+              {user.name}
+            </div>
+            <div className="truncate text-xs font-medium text-slate-500">
+              {cfg.ui.tagline}
+            </div>
           </div>
-          <h1 className="mt-0.5 text-xl font-extrabold leading-snug text-[#1B1C4B]">
-            {user.name}
-          </h1>
-          <p className="mt-0.5 text-sm text-[#4B526D]">{cfg.ui.tagline}</p>
-        </section>
+          <div className="shrink-0 rounded-2xl bg-[#f6f5f1] px-3 py-2 text-right ring-1 ring-[#141845]/8">
+            <div className="text-[10px] font-bold uppercase text-slate-500">
+              Downtime
+            </div>
+            <div className="text-sm font-black text-[#141845]">
+              {stats.currencySymbol}
+              {stats.totalDowntimeCost.toLocaleString("en-IN")}
+            </div>
+          </div>
+        </div>
 
-        {/* Actionable alert pills */}
-        {canRecord && stats.repeatFaultCount > 0 && (
+        {/* Repeat Fault Alert Banner (if any machine hit same issue 3+ times / 30d) */}
+        {stats.repeatFaultCount > 0 && (
           <Link
             href="/insights"
-            className="flex min-h-[48px] items-center gap-3 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-900"
+            className="flex items-center gap-3 rounded-2xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-900 shadow-sm transition active:scale-[0.98]"
           >
-            <AlertTriangle className="h-5 w-5 shrink-0 text-red-700" />
-            <span>
+            <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
+            <div className="text-xs font-extrabold">
               {stats.repeatFaultCount} repeat fault alert
-              {stats.repeatFaultCount > 1 ? "s" : ""} (3+ times in 30 days)
-            </span>
+              {stats.repeatFaultCount > 1 ? "s" : ""} (3+ times in 30 days) — tap
+              to review
+            </div>
           </Link>
         )}
 
-        {canRecord && stats.openFaultCount > 0 && (
+        {/* Two LARGE Hero Action Buttons (stacked on mobile, side-by-side on desktop) */}
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:gap-4">
           <Link
-            href="/approve?tab=faults"
-            className="flex min-h-[48px] items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950"
+            href={canRecord ? "/record" : "/ask"}
+            className={`group relative flex min-h-[126px] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 text-white shadow-lg transition active:scale-[0.98] ${
+              canRecord
+                ? "hero-brand shadow-[#141845]/25"
+                : "bg-slate-400 opacity-80"
+            }`}
           >
-            <ShieldAlert className="h-5 w-5 shrink-0 text-[#F28C28]" />
-            <span>
-              {stats.openFaultCount} open fault
-              {stats.openFaultCount > 1 ? "s" : ""} waiting for a fix
-            </span>
+            <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#f5820d]/25 blur-2xl" />
+            <div className="relative flex items-center justify-between">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5820d] text-white shadow-md">
+                <Mic className="h-6 w-6" />
+              </div>
+              <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider">
+                {canRecord ? "Voice · Offline Ready" : "Tech / Owner"}
+              </span>
+            </div>
+            <div className="relative">
+              <div className="text-2xl font-black tracking-tight">
+                {cfg.ui.recordFix}
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-indigo-100/90">
+                {cfg.ui.recordSub}
+              </div>
+            </div>
           </Link>
-        )}
 
-        {/* Two Large Primary Actions (role-aware) */}
-        <section
-          aria-label="Primary actions"
-          className={`grid gap-3.5 ${canRecord ? "sm:grid-cols-2" : "grid-cols-1"}`}
-        >
           <Link
             href="/ask"
-            className="flex min-h-[144px] flex-col justify-between rounded-2xl border-2 border-[#F28C28] bg-[#F28C28] p-5 text-[#1B1C4B]"
+            className="hero-accent relative flex min-h-[126px] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 text-white shadow-lg shadow-emerald-900/20 transition active:scale-[0.98]"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1B1C4B] text-white">
-              <MessageSquareText className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold leading-snug">
-                Machine problem
+            <div className="pointer-events-none absolute -right-6 -bottom-6 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
+            <div className="relative flex items-center justify-between">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                <MessageSquareText className="h-6 w-6" />
               </div>
-              <div className="mt-1 text-sm font-semibold leading-snug text-[#1B1C4B]/85">
+              <span className="rounded-full bg-white/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider">
+                23 Indian Languages
+              </span>
+            </div>
+            <div className="relative">
+              <div className="text-2xl font-black tracking-tight">
+                {cfg.ui.askAasaan}
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-emerald-50/90">
                 {cfg.ui.askSub}
               </div>
             </div>
           </Link>
+        </div>
 
-          {canRecord ? (
-            <Link
-              href="/record"
-              className="flex min-h-[144px] flex-col justify-between rounded-2xl border-2 border-[#1B1C4B] bg-[#1B1C4B] p-5 text-white"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F28C28] text-[#1B1C4B]">
-                <Mic className="h-6 w-6" />
-              </div>
-              <div>
-                <div className="text-2xl font-extrabold leading-snug">
-                  Record a repair
-                </div>
-                <div className="mt-1 text-sm font-medium leading-snug text-indigo-100">
-                  {cfg.ui.recordSub}
-                </div>
-              </div>
-            </Link>
-          ) : (
-            <div className="rounded-2xl border border-[#E2E5EF] bg-white p-4 text-sm text-[#4B526D]">
-              <div className="flex items-center gap-2 font-bold text-[#1B1C4B]">
-                <Mic className="h-4 w-4 text-[#F28C28]" />
-                Need to save a new fix?
-              </div>
-              <p className="mt-1 leading-relaxed">
-                Ask your technician or owner to record repairs. You can search
-                approved fixes and hear them in your language anytime.
-              </p>
+        {/* Open fault alert strip */}
+        {canRecord && stats.openFaultCount > 0 && (
+          <Link
+            href="/approve?tab=faults"
+            className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 transition active:scale-[0.98]"
+          >
+            <ShieldAlert className="h-5 w-5 shrink-0 text-[#f5820d]" />
+            <div className="text-xs font-extrabold">
+              {stats.openFaultCount} open fault
+              {stats.openFaultCount > 1 ? "s" : ""} waiting for a technician fix
             </div>
-          )}
-        </section>
-
-        {/* Single consolidated "Manage" menu for owners & technicians */}
-        {canRecord && (
-          <section className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-white">
-            <button
-              type="button"
-              onClick={() => setManageExpanded((prev) => !prev)}
-              aria-expanded={manageExpanded}
-              className="flex min-h-[56px] w-full items-center justify-between px-4 text-left"
-            >
-              <span className="flex items-center gap-3 text-base font-extrabold text-[#1B1C4B]">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF4E8] text-[#F28C28]">
-                  <LayoutGrid className="h-5 w-5" />
-                </span>
-                Manage
-                {stats.pendingCount > 0 && (
-                  <span className="rounded-full bg-[#F28C28] px-2.5 py-0.5 text-xs font-extrabold text-[#1B1C4B]">
-                    {stats.pendingCount} pending
-                  </span>
-                )}
-              </span>
-              <ChevronDown
-                className={`h-5 w-5 text-[#4B526D] transition-transform ${
-                  manageExpanded ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {manageExpanded && (
-              <div className="grid grid-cols-1 gap-2 border-t border-[#E2E5EF] p-3 sm:grid-cols-2">
-                {manageLinks.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="flex min-h-[52px] items-center justify-between rounded-xl border border-[#E2E5EF] bg-[#F8F8FB] px-3.5 text-sm font-bold text-[#1B1C4B]"
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-5 w-5 shrink-0 text-[#1B1C4B]" />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.badge !== undefined && (
-                        <span className="rounded-full bg-[#F28C28] px-2 py-0.5 text-xs font-extrabold text-[#1B1C4B]">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          </Link>
         )}
 
-        {/* Clear Safety Footer */}
-        <p className="rounded-xl border border-orange-300 bg-[#FFF7ED] px-4 py-3 text-center text-sm font-bold text-[#9A3412]">
+        {/* Feature Grid (2 cols mobile, 4 cols full-screen desktop) */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <Link
+            href="/insights"
+            className="card-elevated flex min-h-[92px] flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <div className="flex items-center justify-between">
+              <BarChart3 className="h-6 w-6 text-[#141845]" />
+              {stats.singleExpertMachines > 0 && (
+                <span className="rounded-full bg-[#f5820d] px-2 py-0.5 text-[10px] font-black text-white">
+                  {stats.singleExpertMachines} gap
+                </span>
+              )}
+            </div>
+            <div>
+              <div className="text-sm font-black text-[#141845]">Insights</div>
+              <div className="text-[10px] font-semibold text-slate-500">
+                Cost · Repeat · Gaps
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/parts"
+            className="card-elevated flex min-h-[92px] flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <Package className="h-6 w-6 text-emerald-700" />
+            <div>
+              <div className="text-sm font-black text-[#141845]">
+                Spare Parts
+              </div>
+              <div className="text-[10px] font-semibold text-slate-500">
+                Used parts & stock
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/training"
+            className="card-elevated flex min-h-[92px] flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <GraduationCap className="h-6 w-6 text-[#f5820d]" />
+            <div>
+              <div className="text-sm font-black text-[#141845]">
+                Training Mode
+              </div>
+              <div className="text-[10px] font-semibold text-slate-500">
+                Practice past faults
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/machines"
+            className="card-elevated flex min-h-[92px] flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            <QrCode className="h-6 w-6 text-[#141845]" />
+            <div>
+              <div className="text-sm font-black text-[#141845]">
+                {cfg.ui.machinesQr}
+              </div>
+              <div className="text-[10px] font-semibold text-slate-500">
+                Printable QR stickers
+              </div>
+            </div>
+          </Link>
+        </div>
+
+        {/* Utility row: Approval, Logbook Scan, Offline Queue, Beta Lab */}
+        <div className="grid grid-cols-4 gap-2">
+          <Link
+            href="/approve"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
+          >
+            <div className="relative">
+              <CheckSquare className="h-5 w-5 text-emerald-700" />
+              {stats.pendingCount > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 rounded-full bg-orange-500 px-1.5 text-[9px] font-black text-white">
+                  {stats.pendingCount}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-extrabold text-[#141845]">
+              Approve
+            </span>
+          </Link>
+
+          <Link
+            href="/logbook"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
+          >
+            <FileScan className="h-5 w-5 text-[#141845]" />
+            <span className="text-[10px] font-extrabold text-[#141845]">
+              Logbook
+            </span>
+          </Link>
+
+          <Link
+            href="/offline"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
+          >
+            <div className="relative">
+              <CloudOff className="h-5 w-5 text-[#f5820d]" />
+              {offlineCount > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 rounded-full bg-[#141845] px-1.5 text-[9px] font-black text-white">
+                  {offlineCount}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-extrabold text-[#141845]">
+              Offline
+            </span>
+          </Link>
+
+          <Link
+            href="/beta"
+            className="card-elevated flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-3 text-center transition active:scale-[0.98]"
+          >
+            <FlaskConical className="h-5 w-5 text-indigo-700" />
+            <span className="text-[10px] font-extrabold text-[#141845]">
+              Beta Lab
+            </span>
+          </Link>
+        </div>
+
+        <p className="pt-1 text-center text-[11px] font-bold text-orange-800">
           ⚠ {cfg.ui.isolatePower}
         </p>
       </div>
