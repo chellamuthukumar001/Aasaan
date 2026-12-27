@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-utils";
-import { requireSession } from "@/lib/auth";
+import { requireBetaTester } from "@/lib/auth";
 import { createBetaFeedback } from "@/lib/db";
 import { BetaFeedbackSchema } from "@/lib/schemas";
 
 export async function POST(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireBetaTester();
     const body = await req.json().catch(() => null);
     const parsed = BetaFeedbackSchema.safeParse(body);
     if (!parsed.success) {

@@ -556,6 +556,7 @@ function RecordPageInner() {
               onCancel={() => setStep("capture")}
             />
             <BetaFeedbackBar
+              enabled={Boolean(user.isBetaTester)}
               capability="extract"
               model={extractMeta.model}
               requestId={extractMeta.requestId}

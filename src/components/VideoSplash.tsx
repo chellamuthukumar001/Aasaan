@@ -115,25 +115,16 @@ export function VideoSplash() {
 }
 
 /**
- * Reusable compact white-studio video loader for screen transitions.
+ * Clean static loading state for work screens (no decorative looping video).
  */
 export function VideoLoader({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 bg-transparent px-6">
-      <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-[#141845]/10">
-        <video
-          src={VIDEO_URL}
-          poster={POSTER_URL}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="h-52 w-52 object-cover"
-        />
-      </div>
-      <p className="text-xs font-extrabold tracking-wide text-[#141845]/80">
-        {label}
-      </p>
+    <div
+      role="status"
+      className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-[#F8F8FB] px-6"
+    >
+      <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#E2E5EF] border-t-[#1B1C4B]" />
+      <p className="text-sm font-bold text-[#1B1C4B]">{label}</p>
     </div>
   );
 }

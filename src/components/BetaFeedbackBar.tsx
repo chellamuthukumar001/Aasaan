@@ -27,12 +27,15 @@ export function BetaFeedbackBar({
   requestId,
   repairCode,
   label = "Rate Sarvam output (Beta)",
-}: BetaFeedbackBarProps) {
+  enabled = true,
+}: BetaFeedbackBarProps & { enabled?: boolean }) {
   const [rating, setRating] = useState<1 | -1 | null>(null);
   const [tag, setTag] = useState<string>("");
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+
+  if (!enabled) return null;
 
   const submit = async (chosenRating: 1 | -1, chosenTag?: string) => {
     setSending(true);

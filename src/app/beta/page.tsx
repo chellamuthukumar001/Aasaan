@@ -78,7 +78,7 @@ export default function BetaLabPage() {
   };
 
   useEffect(() => {
-    if (!user || user.role === "worker") return;
+    if (!user || !user.isBetaTester) return;
     let cancelled = false;
     fetch("/api/beta/metrics")
       .then((r) => (r.ok ? r.json() : null))
@@ -123,7 +123,7 @@ export default function BetaLabPage() {
     return <VideoLoader label="Opening Sarvam Beta Lab…" />;
   }
 
-  if (user.role === "worker") {
+  if (!user.isBetaTester) {
     return (
       <AppShell
         user={user}

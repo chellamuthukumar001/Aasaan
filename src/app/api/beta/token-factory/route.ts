@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { handleApiError } from "@/lib/api-utils";
-import { requireRole } from "@/lib/auth";
+import { requireBetaTester } from "@/lib/auth";
 import {
   callTokenFactoryChatJson,
   listTokenFactoryModels,
@@ -22,7 +22,7 @@ const BenchmarkSchema = z.object({
 
 export async function GET() {
   try {
-    await requireRole(["owner", "technician"]);
+    await requireBetaTester();
     const models = await listTokenFactoryModels();
     return NextResponse.json({
       endpoint: "https://api.sarvam.ai/v2",
@@ -35,7 +35,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireRole(["owner", "technician"]);
+    const session = await requireBetaTester();
     const body = await req.json().catch(() => null);
     const parsed = BenchmarkSchema.safeParse(body);
     if (!parsed.success) {

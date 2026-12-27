@@ -29,6 +29,7 @@ export interface SessionUser {
   name: string;
   role: UserRole;
   preferredLang: LangCode;
+  isBetaTester?: boolean;
 }
 
 export interface Machine {

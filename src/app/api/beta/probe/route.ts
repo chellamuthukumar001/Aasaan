@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError, normalizeExtension } from "@/lib/api-utils";
-import { requireRole } from "@/lib/auth";
+import { requireBetaTester } from "@/lib/auth";
 import { listMachines } from "@/lib/db";
 import { isValidLang } from "@/lib/languages";
 import { compareSaarasModes } from "@/lib/sarvam";
@@ -10,7 +10,7 @@ import { logSarvamTelemetry } from "@/lib/telemetry";
 // on the exact same shop-floor clip to measure real accuracy & latency differences.
 export async function POST(req: Request) {
   try {
-    const session = await requireRole(["owner", "technician"]);
+    const session = await requireBetaTester();
     const formData = await req.formData();
     const file = formData.get("file");
     const language = String(formData.get("language") || "ta-IN");

@@ -1,15 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   PhoneCall,
   RefreshCw,
   Search,
   Send,
+  WifiOff,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConsentGate } from "@/components/ConsentGate";
@@ -38,12 +41,28 @@ interface AskApiResponse {
   matches: AskMatchCardData[];
 }
 
+const subscribeNet = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+const getNetSnapshot = () => navigator.onLine;
+const getServerNetSnapshot = () => true;
+
 function AskPageInner() {
   const params = useSearchParams();
   const qrParam = params.get("m") || "";
 
   const { user, lang, setLang, loading } = useSessionLang();
   const cfg = getLangConfig(lang);
+  const online = useSyncExternalStore(
+    subscribeNet,
+    getNetSnapshot,
+    getServerNetSnapshot
+  );
 
   const [machines, setMachines] = useState<Machine[]>([]);
   const [machineId, setMachineId] = useState("");
@@ -55,8 +74,11 @@ function AskPageInner() {
   const [queryText, setQueryText] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [busyStage, setBusyStage] = useState<string>("Processing…");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AskApiResponse | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
   const [escalating, setEscalating] = useState(false);
   const [escalated, setEscalated] = useState(false);
   const [callPhone, setCallPhone] = useState("");
@@ -94,7 +116,9 @@ function AskPageInner() {
 
   const runMatch = async (q: string, qLang: LangCode) => {
     setResult(null);
+    setActiveIndex(0);
     setEscalated(false);
+    setBusyStage("Finding approved fix & translating…");
     const res = await fetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -115,8 +139,15 @@ function AskPageInner() {
 
   const handleVoiceAsk = async () => {
     if (!clip || !machineId) return;
+    if (!online) {
+      setErrorMsg(
+        "You are offline. Your recording is saved on this phone — reconnect and tap Retry."
+      );
+      return;
+    }
     setErrorMsg(null);
     setBusy(true);
+    setBusyStage("Transcribing your voice…");
     try {
       const form = new FormData();
       const ext = clip.mimeType.includes("mp4") ? "m4a" : "webm";
@@ -147,7 +178,7 @@ function AskPageInner() {
       await clearClipOffline("ask-draft");
     } catch {
       setErrorMsg(
-        "Slow network or connection lost. Your recording is saved — tap Retry."
+        "Connection issue. Your recording is saved — tap Retry or type instead."
       );
     } finally {
       setBusy(false);
@@ -157,11 +188,16 @@ function AskPageInner() {
   const handleTypedAsk = async (e: React.FormEvent) => {
     e.preventDefault();
     if (queryText.trim().length < 2) {
-      setErrorMsg("Describe the fault first.");
+      setErrorMsg("Describe the problem first.");
+      return;
+    }
+    if (!online) {
+      setErrorMsg("You are offline. Connect to the internet to search fixes.");
       return;
     }
     setErrorMsg(null);
     setBusy(true);
+    setBusyStage("Searching approved fixes…");
     try {
       await runMatch(queryText.trim(), lang);
     } catch {
@@ -223,51 +259,74 @@ function AskPageInner() {
   };
 
   if (loading || !user) {
-    return <VideoLoader label="Opening Ask Aasaan…" />;
+    return <VideoLoader label="Opening Machine Problem…" />;
   }
+
+  const totalMatches = result?.matches.length || 0;
+  const currentMatch =
+    result?.found && totalMatches > 0
+      ? result.matches[Math.min(activeIndex, totalMatches - 1)]
+      : null;
 
   return (
     <AppShell
       user={user}
       lang={lang}
       onLangChange={setLang}
-      title={cfg.ui.askAasaan}
+      title="Machine problem"
       backHref="/"
     >
       <div className="space-y-4">
+        {!online && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm font-bold text-amber-950">
+            <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" />
+            <span>
+              You are offline. You can record your voice problem now; search
+              when you reconnect.
+            </span>
+          </div>
+        )}
+
         {qrWarning && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-800">
+          <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-900">
             {qrWarning}
           </div>
         )}
 
-        {/* Machine selector */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Machine
-          </label>
-          <select
-            value={machineId}
-            onChange={(e) => {
-              setMachineId(e.target.value);
-              setResult(null);
-            }}
-            className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
-          >
-            {machines.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.qr_id})
-              </option>
-            ))}
-          </select>
-          <div className="mt-2 flex gap-2">
+        {/* Machine selector + Voice / Type toggle */}
+        <section className="space-y-3 rounded-2xl border border-[#E2E5EF] bg-white p-4">
+          <div>
+            <label
+              htmlFor="ask-machine"
+              className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#4B526D]"
+            >
+              Machine
+            </label>
+            <select
+              id="ask-machine"
+              value={machineId}
+              onChange={(e) => {
+                setMachineId(e.target.value);
+                setResult(null);
+                setActiveIndex(0);
+              }}
+              className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-bold text-[#11132B]"
+            >
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.qr_id})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setMode("voice")}
-              className={`flex-1 rounded-xl py-2 text-xs font-bold ${
+              className={`min-h-[48px] rounded-xl text-sm font-bold ${
                 mode === "voice"
-                  ? "bg-[#1e3a5f] text-white"
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-[#1B1C4B] text-white"
+                  : "border border-[#E2E5EF] bg-[#F8F8FB] text-[#4B526D]"
               }`}
             >
               Voice ({cfg.nativeLabel})
@@ -275,21 +334,36 @@ function AskPageInner() {
             <button
               type="button"
               onClick={() => setMode("typed")}
-              className={`flex-1 rounded-xl py-2 text-xs font-bold ${
+              className={`min-h-[48px] rounded-xl text-sm font-bold ${
                 mode === "typed"
-                  ? "bg-[#1e3a5f] text-white"
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-[#1B1C4B] text-white"
+                  : "border border-[#E2E5EF] bg-[#F8F8FB] text-[#4B526D]"
               }`}
             >
               {cfg.ui.typeInstead}
             </button>
           </div>
-        </div>
+        </section>
 
+        {/* Clear Error State */}
         {errorMsg && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-sm font-semibold text-red-900"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
             <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Clear Processing State */}
+        {busy && (
+          <div
+            role="status"
+            className="flex items-center gap-3 rounded-2xl border border-[#1B1C4B]/20 bg-white p-4 text-sm font-bold text-[#1B1C4B]"
+          >
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#F28C28]" />
+            <span>{busyStage}</span>
           </div>
         )}
 
@@ -319,12 +393,12 @@ function AskPageInner() {
                   type="button"
                   disabled={busy}
                   onClick={handleVoiceAsk}
-                  className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 text-base font-extrabold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
+                  className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#F28C28] px-4 text-base font-extrabold text-[#1B1C4B] disabled:opacity-60"
                 >
                   {busy ? (
                     <>
                       <Loader2 className="h-5 w-5 animate-spin" />
-                      Searching & Translating…
+                      {busyStage}
                     </>
                   ) : errorMsg ? (
                     <>
@@ -334,7 +408,7 @@ function AskPageInner() {
                   ) : (
                     <>
                       <Search className="h-5 w-5" />
-                      Find Approved Fix
+                      Find approved fix
                     </>
                   )}
                 </button>
@@ -344,9 +418,16 @@ function AskPageInner() {
         ) : (
           <form
             onSubmit={handleTypedAsk}
-            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="space-y-3 rounded-2xl border border-[#E2E5EF] bg-white p-4"
           >
+            <label
+              htmlFor="ask-typed"
+              className="block text-sm font-bold text-[#1B1C4B]"
+            >
+              Describe the problem
+            </label>
             <textarea
+              id="ask-typed"
               rows={3}
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
@@ -357,92 +438,102 @@ function AskPageInner() {
                     ? "உதா: ஸ்பிண்டில் அதிக சத்தம் வந்து சூடாகிறது"
                     : "e.g. Spindle is making loud noise and overheating"
               }
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 p-3 text-base text-[#11132B] focus:border-[#1B1C4B] focus:outline-none"
             />
             <button
               type="submit"
               disabled={busy}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 text-base font-extrabold text-white disabled:opacity-60"
+              className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#F28C28] text-base font-extrabold text-[#1B1C4B] disabled:opacity-60"
             >
               {busy ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <Send className="h-5 w-5" />
               )}
-              Find Approved Fix
+              Find approved fix
             </button>
           </form>
         )}
 
-        {/* Answer Section */}
+        {/* Answer Section — ONE RESULT AT A TIME */}
         {result && (
           <div className="space-y-4 pt-1">
-            {/* Mandatory safety banner on EVERY answer */}
             <SafetyBanner
               lang={lang}
               localizedOverride={result.safety_localized}
             />
 
             {queryText && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-200/70 px-3.5 py-2 text-xs text-slate-700">
-                <span>
-                  <span className="font-bold">Asked:</span> “{queryText}”
-                </span>
-                {result.urgency && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
-                      result.urgency === "critical"
-                        ? "bg-red-600 text-white"
-                        : result.urgency === "high"
-                          ? "bg-orange-500 text-white"
-                          : result.urgency === "moderate"
-                            ? "bg-amber-200 text-amber-950"
-                            : "bg-emerald-100 text-emerald-800"
-                    }`}
-                  >
-                    Urgency: {result.urgency}
-                  </span>
-                )}
+              <div className="rounded-xl border border-[#E2E5EF] bg-white px-4 py-2.5 text-sm text-[#4B526D]">
+                <b className="text-[#1B1C4B]">Asked:</b> “{queryText}”
               </div>
             )}
 
-            {result.found ? (
-              <div className="space-y-4">
-                {result.matches.map((m, idx) => (
-                  <RepairAnswerCard
-                    key={m.repair_id}
-                    match={m}
-                    lang={lang}
-                    index={idx}
-                    machineId={machineId}
-                    queryText={queryText}
-                  />
-                ))}
+            {currentMatch ? (
+              <div className="space-y-3">
+                {totalMatches > 1 && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E5EF] bg-white p-2">
+                    <button
+                      type="button"
+                      disabled={activeIndex === 0}
+                      onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                      className="flex min-h-[48px] items-center gap-1 rounded-lg px-3 text-sm font-bold text-[#1B1C4B] disabled:opacity-35"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                      Prev
+                    </button>
+                    <span className="text-sm font-extrabold text-[#1B1C4B]">
+                      Result {activeIndex + 1} of {totalMatches}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={activeIndex >= totalMatches - 1}
+                      onClick={() =>
+                        setActiveIndex((i) => Math.min(totalMatches - 1, i + 1))
+                      }
+                      className="flex min-h-[48px] items-center gap-1 rounded-lg px-3 text-sm font-bold text-[#1B1C4B] disabled:opacity-35"
+                    >
+                      Next
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </div>
+                )}
+
+                <RepairAnswerCard
+                  key={currentMatch.repair_id}
+                  match={currentMatch}
+                  lang={lang}
+                  index={activeIndex}
+                  machineId={machineId}
+                  machineName={result.machine?.name}
+                  queryText={queryText}
+                  showBetaFeedback={Boolean(user.isBetaTester)}
+                />
               </div>
             ) : (
-              <div className="space-y-4 rounded-2xl border-2 border-slate-300 bg-white p-5 text-center shadow-sm">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+              <div className="space-y-4 rounded-2xl border-2 border-[#1B1C4B]/20 bg-white p-5 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF4E8] text-[#F28C28]">
                   <PhoneCall className="h-6 w-6" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black text-slate-900">
+                  <h2 className="text-xl font-extrabold text-[#1B1C4B]">
                     {cfg.ui.noFixFound}
                   </h2>
                   {result.message_localized &&
                     result.message_localized !== cfg.ui.noFixFound && (
-                      <p className="mt-1 text-sm font-semibold text-slate-600">
+                      <p className="mt-1 text-base font-semibold text-[#4B526D]">
                         {result.message_localized}
                       </p>
                     )}
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-sm text-[#4B526D]">
                     Aasaan never guesses repair steps. Only owner-approved fixes
                     for this exact machine are shown.
                   </p>
                 </div>
 
                 {escalated ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4" />
+                  <div className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-emerald-50 px-4 text-sm font-bold text-emerald-900">
+                    <CheckCircle2 className="h-5 w-5" />
                     {cfg.ui.escalatedDone}
                   </div>
                 ) : (
@@ -450,27 +541,26 @@ function AskPageInner() {
                     type="button"
                     disabled={escalating}
                     onClick={handleEscalateFault}
-                    className="min-h-[48px] w-full rounded-xl bg-amber-600 px-4 text-sm font-extrabold text-white hover:bg-amber-700 disabled:opacity-60"
+                    className="min-h-[52px] w-full rounded-xl bg-[#F28C28] px-4 text-base font-extrabold text-[#1B1C4B] disabled:opacity-60"
                   >
                     {escalating ? "Sending…" : cfg.ui.escalateFault}
                   </button>
                 )}
 
-                {/* Step 9: Voice Agents — consented senior technician callback */}
-                <div className="border-t border-slate-100 pt-3 text-left">
+                <div className="border-t border-[#E2E5EF] pt-3 text-left">
                   <button
                     type="button"
                     onClick={() => setShowCallForm((s) => !s)}
-                    className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#141845]/20 bg-[#f6f5f1] px-3 text-xs font-extrabold text-[#141845]"
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#1B1C4B]/20 bg-[#F8F8FB] px-3 text-sm font-bold text-[#1B1C4B]"
                   >
-                    <PhoneCall className="h-4 w-4 text-[#f5820d]" />
-                    Call Senior Technician (Sarvam Voice Agent)
+                    <PhoneCall className="h-4 w-4 text-[#F28C28]" />
+                    Call Senior Technician
                   </button>
 
                   {showCallForm && (
                     <form
                       onSubmit={handleVoiceAgentCall}
-                      className="mt-2.5 space-y-2 rounded-xl bg-slate-50 p-3 text-xs"
+                      className="mt-2.5 space-y-2.5 rounded-xl bg-[#F8F8FB] p-3 text-sm"
                     >
                       <input
                         type="tel"
@@ -478,15 +568,15 @@ function AskPageInner() {
                         placeholder="+919876543210 (consented tech)"
                         value={callPhone}
                         onChange={(e) => setCallPhone(e.target.value)}
-                        className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                        className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
                       />
-                      <label className="flex items-start gap-2 text-[11px] text-slate-600">
+                      <label className="flex items-start gap-2 text-xs text-[#4B526D]">
                         <input
                           type="checkbox"
                           required
                           checked={callConsent}
                           onChange={(e) => setCallConsent(e.target.checked)}
-                          className="mt-0.5"
+                          className="mt-0.5 h-4 w-4"
                         />
                         This senior technician has explicitly consented to
                         receive automated Sarvam Voice Agent calls.
@@ -494,12 +584,12 @@ function AskPageInner() {
                       <button
                         type="submit"
                         disabled={calling}
-                        className="min-h-[40px] w-full rounded-lg bg-[#141845] font-extrabold text-white disabled:opacity-60"
+                        className="min-h-[48px] w-full rounded-xl bg-[#1B1C4B] font-extrabold text-white disabled:opacity-60"
                       >
                         {calling ? "Calling…" : "Place Consented Call"}
                       </button>
                       {callStatus && (
-                        <p className="rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-900">
+                        <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-950">
                           {callStatus}
                         </p>
                       )}
@@ -517,13 +607,7 @@ function AskPageInner() {
 
 export default function AskPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-transparent">
-          <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-[#1e3a5f]" />
-        </div>
-      }
-    >
+    <Suspense fallback={<VideoLoader label="Loading…" />}>
       <AskPageInner />
     </Suspense>
   );

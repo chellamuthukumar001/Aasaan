@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-utils";
-import { requireRole } from "@/lib/auth";
+import { requireBetaTester } from "@/lib/auth";
 import { listBetaFeedback, listTelemetry } from "@/lib/db";
 import { env } from "@/lib/env";
 import { summarizeTelemetry } from "@/lib/telemetry";
 
 export async function GET(req: Request) {
   try {
-    const session = await requireRole(["owner", "technician"]);
+    const session = await requireBetaTester();
     const url = new URL(req.url);
     const format = url.searchParams.get("format") || "md";
 

@@ -127,6 +127,42 @@ export async function requireRole(allowed: UserRole[]): Promise<SessionUser> {
   return session;
 }
 
+export function isAuthorizedBetaTester(
+  user: Pick<SessionUser, "userId" | "workshopCode" | "role" | "isBetaTester">
+): boolean {
+  // Workers are strictly blocked from beta lab tools.
+  if (user.role === "worker") return false;
+
+  const userAllow = (process.env.BETA_TESTER_USER_IDS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const codeAllow = (process.env.BETA_TESTER_CODES || "")
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+
+  if (userAllow.length > 0 || codeAllow.length > 0) {
+    return (
+      userAllow.includes(user.userId) ||
+      codeAllow.includes((user.workshopCode || "").toUpperCase())
+    );
+  }
+
+  return user.role === "owner" || user.isBetaTester === true;
+}
+
+export async function requireBetaTester(): Promise<SessionUser> {
+  const session = await requireSession();
+  if (!isAuthorizedBetaTester(session)) {
+    throw new AuthError(
+      "Beta Lab is restricted to authorised testers only.",
+      403
+    );
+  }
+  return session;
+}
+
 export function buildSessionCookieOptions() {
   return {
     name: SESSION_COOKIE_NAME,

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isAuthorizedBetaTester } from "../src/lib/auth";
 import {
   canAccessFullRepair,
   DEFAULT_DANGER_WARNING,
@@ -142,6 +143,66 @@ function main() {
     }).success,
     true
   );
+
+  // 4. Beta tester server authorisation checks
+  const prevIds = process.env.BETA_TESTER_USER_IDS;
+  const prevCodes = process.env.BETA_TESTER_CODES;
+  delete process.env.BETA_TESTER_USER_IDS;
+  delete process.env.BETA_TESTER_CODES;
+
+  assert.equal(
+    isAuthorizedBetaTester({
+      userId: "owner-1",
+      workshopCode: "SHK01",
+      role: "owner",
+    }),
+    true,
+    "Owner allowed when no allowlist env is set"
+  );
+  assert.equal(
+    isAuthorizedBetaTester({
+      userId: "worker-1",
+      workshopCode: "SHK01",
+      role: "worker",
+    }),
+    false,
+    "Worker strictly blocked from Beta Lab"
+  );
+  assert.equal(
+    isAuthorizedBetaTester({
+      userId: "tech-1",
+      workshopCode: "SHK01",
+      role: "technician",
+    }),
+    false,
+    "Technician blocked by default unless allowlisted"
+  );
+
+  process.env.BETA_TESTER_USER_IDS = "tech-1";
+  assert.equal(
+    isAuthorizedBetaTester({
+      userId: "tech-1",
+      workshopCode: "SHK01",
+      role: "technician",
+    }),
+    true,
+    "Allowlisted technician permitted"
+  );
+  assert.equal(
+    isAuthorizedBetaTester({
+      userId: "worker-1",
+      workshopCode: "SHK01",
+      role: "worker",
+    }),
+    false,
+    "Workers stay blocked even if allowlist is set"
+  );
+
+  // Restore env
+  if (prevIds === undefined) delete process.env.BETA_TESTER_USER_IDS;
+  else process.env.BETA_TESTER_USER_IDS = prevIds;
+  if (prevCodes === undefined) delete process.env.BETA_TESTER_CODES;
+  else process.env.BETA_TESTER_CODES = prevCodes;
 
   console.log("✅ All Danger Stop & permission tests passed!");
 }

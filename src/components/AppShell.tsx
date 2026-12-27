@@ -4,23 +4,27 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   CheckSquare,
+  ChevronDown,
   CloudOff,
   FileScan,
   FlaskConical,
   Globe,
   GraduationCap,
   Home,
+  LayoutGrid,
   LogOut,
   MessageSquareText,
   Mic,
   Package,
   QrCode,
-  ShieldCheck,
+  UserCheck,
   Wifi,
   WifiOff,
+  X,
 } from "lucide-react";
 import {
   getLangConfig,
@@ -69,6 +73,7 @@ export function AppShell({
     getServerNetSnapshot
   );
   const [offlineCount, setOfflineCount] = useState(0);
+  const [manageOpen, setManageOpen] = useState(false);
 
   useEffect(() => {
     const syncQueue = () => {
@@ -99,117 +104,44 @@ export function AppShell({
     }
   };
 
-  const mobileNavItems = [
-    { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
-    {
-      href: user?.role === "worker" ? "/ask" : "/record",
-      label:
-        pathname.startsWith("/ask") || user?.role === "worker"
-          ? "Ask"
-          : "Record",
-      icon: Mic,
-      match: (p: string) => p.startsWith("/record") || p.startsWith("/ask"),
-    },
-    {
-      href: "/parts",
-      label: "Parts",
-      icon: Package,
-      match: (p: string) => p.startsWith("/parts"),
-    },
-    {
-      href: "/training",
-      label: "Train",
-      icon: GraduationCap,
-      match: (p: string) => p.startsWith("/training"),
-    },
-    {
-      href: "/insights",
-      label: "Insights",
-      icon: BarChart3,
-      match: (p: string) =>
-        p.startsWith("/insights") || p.startsWith("/approve"),
-    },
-  ];
+  const isManager = user?.role === "owner" || user?.role === "technician";
+  const isBetaTester = Boolean(user?.isBetaTester);
 
-  const sidebarPrimary = [
-    { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
-    {
-      href: "/record",
-      label: "Record a Fix",
-      icon: Mic,
-      match: (p: string) => p.startsWith("/record"),
-    },
-    {
-      href: "/ask",
-      label: "Ask Aasaan",
-      icon: MessageSquareText,
-      match: (p: string) => p.startsWith("/ask"),
-    },
-    {
-      href: "/machines",
-      label: "Machines & QR",
-      icon: QrCode,
-      match: (p: string) => p.startsWith("/machines"),
-    },
-    {
-      href: "/approve",
-      label: "Owner Approval",
-      icon: CheckSquare,
-      match: (p: string) => p.startsWith("/approve"),
-    },
-  ];
-
-  const sidebarTools = [
-    {
-      href: "/insights",
-      label: "Insights",
-      icon: BarChart3,
-      match: (p: string) => p.startsWith("/insights"),
-    },
-    {
-      href: "/parts",
-      label: "Spare Parts",
-      icon: Package,
-      match: (p: string) => p.startsWith("/parts"),
-    },
-    {
-      href: "/training",
-      label: "Training Mode",
-      icon: GraduationCap,
-      match: (p: string) => p.startsWith("/training"),
-    },
-    {
-      href: "/logbook",
-      label: "Scan Logbook",
-      icon: FileScan,
-      match: (p: string) => p.startsWith("/logbook"),
-    },
+  const manageItems = [
+    { href: "/approve", label: "Approvals & Danger", icon: CheckSquare },
+    { href: "/changes", label: "Changes & Review", icon: AlertTriangle },
+    { href: "/retire", label: "Retirement Mode", icon: UserCheck },
+    { href: "/machines", label: "Machines & QR", icon: QrCode },
+    { href: "/insights", label: "Insights", icon: BarChart3 },
+    { href: "/parts", label: "Spare Parts", icon: Package },
+    { href: "/logbook", label: "Scan Logbook", icon: FileScan },
+    { href: "/training", label: "Training Mode", icon: GraduationCap },
     {
       href: "/offline",
       label: "Offline Queue",
       icon: CloudOff,
       badge: offlineCount > 0 ? offlineCount : undefined,
-      match: (p: string) => p.startsWith("/offline"),
     },
-    {
-      href: "/beta",
-      label: "Sarvam Beta Lab",
-      icon: FlaskConical,
-      match: (p: string) => p.startsWith("/beta"),
-    },
+    ...(isBetaTester
+      ? [{ href: "/beta", label: "Beta Lab", icon: FlaskConical }]
+      : []),
   ];
 
+  const isManageRoute = manageItems.some((item) =>
+    pathname.startsWith(item.href)
+  );
+
   return (
-    <div className="flex min-h-screen w-full">
-      {/* Full-Screen Desktop Glass Sidebar Rail (lg+) */}
+    <div className="flex min-h-screen w-full bg-[#F8F8FB] text-[#11132B]">
+      {/* Desktop Sidebar (lg+) */}
       {user && (
-        <aside className="no-print glass-rail sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between p-4 lg:flex">
+        <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-[#E2E5EF] bg-white p-4 lg:flex">
           <div className="space-y-5 overflow-y-auto pr-1">
             <Link
               href="/"
-              className="flex items-center gap-3 rounded-2xl p-1.5 transition hover:bg-white/60"
+              className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-[#F8F8FB]"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-[#141845]/10">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E5EF] bg-white p-1.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/logo.png"
@@ -218,121 +150,163 @@ export function AppShell({
                 />
               </div>
               <div className="min-w-0">
-                <div className="truncate text-base font-black tracking-tight text-[#141845]">
+                <div className="truncate text-base font-extrabold leading-snug text-[#1B1C4B]">
                   {cfg.ui.appName} · Aasaan
                 </div>
-                <div className="truncate text-[10px] font-bold uppercase tracking-wider text-[#f5820d]">
-                  23 Indian Languages
+                <div className="truncate text-xs font-semibold text-[#F28C28]">
+                  {user.workshopCode} · {user.role}
                 </div>
               </div>
             </Link>
 
-            <nav className="space-y-1" aria-label="Core workspace">
-              <div className="px-2.5 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                Workspace
-              </div>
-              {sidebarPrimary.map((item) => {
-                const Icon = item.icon;
-                const active = item.match(pathname);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
-                      active
-                        ? "bg-[#141845] text-white shadow-md shadow-[#141845]/20"
-                        : "text-slate-600 hover:bg-white/80 hover:text-[#141845]"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? "text-[#f5820d]" : "text-slate-500"
-                      }`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
+            <nav className="space-y-1" aria-label="Main navigation">
+              <Link
+                href="/"
+                className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-bold ${
+                  pathname === "/"
+                    ? "bg-[#1B1C4B] text-white"
+                    : "text-[#4B526D] hover:bg-[#F1F2F7] hover:text-[#1B1C4B]"
+                }`}
+              >
+                <Home className="h-5 w-5 shrink-0" />
+                <span>Home</span>
+              </Link>
+              <Link
+                href="/ask"
+                className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-bold ${
+                  pathname.startsWith("/ask")
+                    ? "bg-[#1B1C4B] text-white"
+                    : "text-[#4B526D] hover:bg-[#F1F2F7] hover:text-[#1B1C4B]"
+                }`}
+              >
+                <MessageSquareText className="h-5 w-5 shrink-0" />
+                <span>Machine problem</span>
+              </Link>
+              {isManager && (
+                <Link
+                  href="/record"
+                  className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-bold ${
+                    pathname.startsWith("/record")
+                      ? "bg-[#1B1C4B] text-white"
+                      : "text-[#4B526D] hover:bg-[#F1F2F7] hover:text-[#1B1C4B]"
+                  }`}
+                >
+                  <Mic className="h-5 w-5 shrink-0" />
+                  <span>Record a repair</span>
+                </Link>
+              )}
+              {!isManager && (
+                <Link
+                  href="/training"
+                  className={`flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-sm font-bold ${
+                    pathname.startsWith("/training")
+                      ? "bg-[#1B1C4B] text-white"
+                      : "text-[#4B526D] hover:bg-[#F1F2F7] hover:text-[#1B1C4B]"
+                  }`}
+                >
+                  <GraduationCap className="h-5 w-5 shrink-0" />
+                  <span>Training</span>
+                </Link>
+              )}
             </nav>
 
-            <nav className="space-y-1" aria-label="Tools and AI labs">
-              <div className="px-2.5 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                Tools & AI
-              </div>
-              {sidebarTools.map((item) => {
-                const Icon = item.icon;
-                const active = item.match(pathname);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-bold transition ${
-                      active
-                        ? "bg-[#141845] text-white shadow-md shadow-[#141845]/20"
-                        : "text-slate-600 hover:bg-white/80 hover:text-[#141845]"
+            {isManager && (
+              <div className="space-y-1 border-t border-[#E2E5EF] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setManageOpen((o) => !o)}
+                  className={`flex min-h-[48px] w-full items-center justify-between rounded-xl px-3 text-sm font-extrabold ${
+                    isManageRoute
+                      ? "bg-[#FFF4E8] text-[#1B1C4B]"
+                      : "text-[#1B1C4B] hover:bg-[#F1F2F7]"
+                  }`}
+                  aria-expanded={manageOpen || isManageRoute}
+                >
+                  <span className="flex items-center gap-3">
+                    <LayoutGrid className="h-5 w-5 text-[#F28C28]" />
+                    Manage
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${
+                      manageOpen || isManageRoute ? "rotate-180" : ""
                     }`}
+                  />
+                </button>
+                {(manageOpen || isManageRoute) && (
+                  <nav
+                    className="space-y-0.5 pl-2"
+                    aria-label="Manage workshop tools"
                   >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[#f5820d]" : "text-slate-500"
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.badge !== undefined && (
-                      <span className="rounded-full bg-[#f5820d] px-1.5 py-0.5 text-[10px] font-black text-white">
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
+                    {manageItems.map((item) => {
+                      const Icon = item.icon;
+                      const active = pathname.startsWith(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold ${
+                            active
+                              ? "bg-[#1B1C4B] text-white"
+                              : "text-[#4B526D] hover:bg-[#F1F2F7] hover:text-[#1B1C4B]"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {item.badge !== undefined && (
+                            <span className="rounded-full bg-[#F28C28] px-2 py-0.5 text-xs font-extrabold text-[#1B1C4B]">
+                              {item.badge}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2 border-t border-[#141845]/10 pt-3">
-            <div className="flex items-center gap-2.5 rounded-xl bg-white/70 px-3 py-2 ring-1 ring-[#141845]/8">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-black text-[#141845]">
-                  {user.name}
-                </div>
-                <div className="truncate text-[10px] font-semibold capitalize text-slate-500">
-                  {user.workshopCode} · {user.role}
-                </div>
+          <div className="space-y-2 border-t border-[#E2E5EF] pt-3">
+            <div className="rounded-xl bg-[#F8F8FB] px-3 py-2">
+              <div className="truncate text-sm font-bold text-[#1B1C4B]">
+                {user.name}
+              </div>
+              <div className="truncate text-xs font-medium capitalize text-[#4B526D]">
+                {user.workshopName}
               </div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#141845]/10 bg-white/80 px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#E2E5EF] bg-white px-3 text-sm font-bold text-[#4B526D] hover:bg-red-50 hover:text-red-700"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              <LogOut className="h-4 w-4" />
+              Sign out
             </button>
           </div>
         </aside>
       )}
 
-      {/* Main Content Area (Full-width responsive on desktop, edge-to-edge on mobile) */}
+      {/* Main Content Area */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        {/* Clean Sticky Glass Top Navbar */}
-        <header className="no-print sticky top-0 z-40 border-b border-[#141845]/8 bg-white/80 px-3.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl lg:px-8">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
+        {/* Plain Sticky Header */}
+        <header className="no-print sticky top-0 z-40 border-b border-[#E2E5EF] bg-white px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:px-8">
+          <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               {backHref ? (
                 <Link
                   href={backHref}
                   aria-label="Back"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#141845]/10 bg-white/90 text-[#141845] transition hover:bg-white active:scale-95"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E2E5EF] bg-white text-[#1B1C4B]"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
               ) : (
                 <Link
                   href="/"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-sm ring-1 ring-[#141845]/10 lg:hidden"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E5EF] bg-white p-1 lg:hidden"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -343,83 +317,64 @@ export function AppShell({
                 </Link>
               )}
               <div className="min-w-0">
-                <div className="truncate text-[15px] font-black tracking-tight text-[#141845] lg:text-lg">
+                <div className="truncate text-base font-extrabold leading-snug text-[#1B1C4B]">
                   {title || `${cfg.ui.appName} · Aasaan`}
                 </div>
                 {user && (
-                  <div className="flex items-center gap-1.5 truncate text-[11px] text-slate-500">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    <span className="font-bold text-[#141845]">
-                      {user.workshopCode}
-                    </span>
-                    <span>·</span>
+                  <div className="truncate text-xs font-medium text-[#4B526D]">
+                    {user.workshopCode} ·{" "}
                     <span className="capitalize">{user.role}</span>
-                    <span className="hidden sm:inline">· {user.workshopName}</span>
                   </div>
                 )}
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {/* Online indicator (desktop) */}
               <div className="hidden sm:block">
                 <OnlineStatusDot online={online} />
               </div>
 
-              {/* Offline status / Queue pill */}
               {(!online || offlineCount > 0) && (
                 <Link
                   href="/offline"
-                  className={`inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[10px] font-extrabold transition ${
+                  className={`inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-xs font-bold ${
                     !online
-                      ? "bg-red-100 text-red-700"
+                      ? "bg-red-100 text-red-800"
                       : "bg-amber-100 text-amber-900"
                   }`}
-                  title="Offline voice notes queue"
                 >
                   {!online ? (
-                    <WifiOff className="h-3.5 w-3.5" />
+                    <WifiOff className="h-4 w-4" />
                   ) : (
-                    <CloudOff className="h-3.5 w-3.5" />
+                    <CloudOff className="h-4 w-4" />
                   )}
                   {offlineCount > 0 ? offlineCount : "Off"}
                 </Link>
               )}
 
-              {/* Compact Language Switcher (TA/HI/EN quick pills + all 23 Indian languages dropdown) */}
-              <div className="flex items-center rounded-xl border border-[#141845]/10 bg-[#f2f1ec]/90 p-0.5">
+              {/* Compact language selector */}
+              <div className="flex items-center rounded-xl border border-[#E2E5EF] bg-[#F8F8FB] p-0.5">
                 {QUICK_HEADER_LANGUAGES.map((l) => (
                   <button
                     key={l.code}
                     type="button"
                     onClick={() => setAndSaveLang(l.code)}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
+                    className={`hidden min-h-[38px] rounded-lg px-2 text-xs font-bold sm:inline-flex sm:items-center ${
                       lang === l.code
-                        ? "bg-[#141845] text-white shadow-sm"
-                        : "text-slate-600 hover:text-[#141845]"
+                        ? "bg-[#1B1C4B] text-white"
+                        : "text-[#4B526D]"
                     }`}
                   >
                     {l.shortLabel}
                   </button>
                 ))}
-                <div className="relative ml-0.5 flex items-center">
-                  <Globe
-                    className={`pointer-events-none absolute left-1.5 h-3 w-3 ${
-                      !["ta-IN", "hi-IN", "en-IN"].includes(lang)
-                        ? "text-[#f5820d]"
-                        : "text-slate-500"
-                    }`}
-                  />
+                <div className="relative flex items-center">
+                  <Globe className="pointer-events-none absolute left-2 h-4 w-4 text-[#1B1C4B]" />
                   <select
-                    aria-label="Choose any Indian language"
+                    aria-label="Language"
                     value={lang}
                     onChange={(e) => setAndSaveLang(e.target.value as LangCode)}
-                    title={`All ${LANGUAGE_LIST.length} Indian languages`}
-                    className={`max-w-[70px] cursor-pointer rounded-lg border-0 py-1 pl-5 pr-1 text-[10px] font-extrabold outline-none transition ${
-                      !["ta-IN", "hi-IN", "en-IN"].includes(lang)
-                        ? "bg-[#141845] text-white shadow-sm"
-                        : "bg-transparent text-slate-600 hover:text-[#141845]"
-                    }`}
+                    className="min-h-[40px] max-w-[76px] cursor-pointer rounded-lg bg-transparent pl-7 pr-1 text-xs font-bold text-[#1B1C4B] outline-none"
                   >
                     {LANGUAGE_LIST.map((l) => (
                       <option
@@ -438,8 +393,8 @@ export function AppShell({
                 <button
                   type="button"
                   onClick={handleLogout}
-                  aria-label="Logout"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#141845]/10 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-[#141845] active:scale-95 lg:hidden"
+                  aria-label="Sign out"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E5EF] bg-white text-[#4B526D] lg:hidden"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -448,52 +403,158 @@ export function AppShell({
           </div>
 
           {!online && (
-            <div className="mx-auto mt-2 flex w-full max-w-5xl items-center justify-between rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-950 ring-1 ring-amber-300">
+            <div className="mx-auto mt-2 flex w-full max-w-4xl items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
               <span className="inline-flex items-center gap-1.5">
-                <WifiOff className="h-3.5 w-3.5 text-amber-700" />
-                Offline mode — voice notes save locally
+                <WifiOff className="h-4 w-4 shrink-0 text-amber-800" />
+                Offline — voice notes stay saved on this phone
               </span>
-              <Link href="/offline" className="underline">
+              <Link href="/offline" className="shrink-0 underline">
                 Queue ({offlineCount})
               </Link>
             </div>
           )}
         </header>
 
-        <main className="animate-fade-up mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 lg:px-8 lg:pb-10 lg:pt-6">
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
           {children}
         </main>
       </div>
 
-      {/* Persistent Mobile Floating Bottom Navigation Bar (<lg) */}
+      {/* Mobile "Manage" bottom sheet */}
+      {user && isManager && manageOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden"
+          onClick={() => setManageOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-2xl border-t border-[#E2E5EF] bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-[#1B1C4B]">
+                Manage workshop
+              </h2>
+              <button
+                type="button"
+                aria-label="Close Manage menu"
+                onClick={() => setManageOpen(false)}
+                className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#E2E5EF] text-[#1B1C4B]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {manageItems.map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setManageOpen(false)}
+                    className={`flex min-h-[52px] items-center gap-2.5 rounded-xl border px-3 text-sm font-bold leading-snug ${
+                      active
+                        ? "border-[#1B1C4B] bg-[#1B1C4B] text-white"
+                        : "border-[#E2E5EF] bg-[#F8F8FB] text-[#1B1C4B]"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-5 w-5 shrink-0 ${
+                        active ? "text-[#F28C28]" : "text-[#1B1C4B]"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation (<lg) */}
       {user && (
         <nav
           aria-label="Primary navigation"
-          className="no-print fixed bottom-0 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2E5EF] bg-white px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
         >
-          <div className="flex items-center justify-around rounded-2xl border border-[#141845]/12 bg-white/92 px-1.5 py-1.5 shadow-[0_12px_36px_-10px_rgba(16,19,42,0.28)] backdrop-blur-xl">
-            {mobileNavItems.map((item) => {
-              const Icon = item.icon;
-              const active = item.match(pathname);
-              return (
+          <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
+            <Link
+              href="/"
+              className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                pathname === "/"
+                  ? "bg-[#1B1C4B] text-white"
+                  : "text-[#4B526D]"
+              }`}
+            >
+              <Home className="h-5 w-5" />
+              <span>Home</span>
+            </Link>
+
+            <Link
+              href="/ask"
+              className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                pathname.startsWith("/ask")
+                  ? "bg-[#1B1C4B] text-white"
+                  : "text-[#4B526D]"
+              }`}
+            >
+              <MessageSquareText className="h-5 w-5" />
+              <span>Problem</span>
+            </Link>
+
+            {isManager ? (
+              <>
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex min-w-[58px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition active:scale-95 ${
-                    active
-                      ? "bg-[#141845] text-white shadow-sm"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-[#141845]"
+                  href="/record"
+                  className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                    pathname.startsWith("/record")
+                      ? "bg-[#1B1C4B] text-white"
+                      : "text-[#4B526D]"
                   }`}
                 >
-                  <Icon
-                    className={`h-5 w-5 ${active ? "text-[#f5820d]" : ""}`}
-                  />
-                  <span className="text-[10px] font-extrabold tracking-tight">
-                    {item.label}
-                  </span>
+                  <Mic className="h-5 w-5" />
+                  <span>Record</span>
                 </Link>
-              );
-            })}
+                <button
+                  type="button"
+                  onClick={() => setManageOpen(true)}
+                  className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                    isManageRoute || manageOpen
+                      ? "bg-[#FFF4E8] text-[#1B1C4B] ring-1 ring-[#F28C28]"
+                      : "text-[#4B526D]"
+                  }`}
+                >
+                  <LayoutGrid className="h-5 w-5" />
+                  <span>Manage</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/training"
+                  className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                    pathname.startsWith("/training")
+                      ? "bg-[#1B1C4B] text-white"
+                      : "text-[#4B526D]"
+                  }`}
+                >
+                  <GraduationCap className="h-5 w-5" />
+                  <span>Train</span>
+                </Link>
+                <Link
+                  href="/offline"
+                  className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold ${
+                    pathname.startsWith("/offline")
+                      ? "bg-[#1B1C4B] text-white"
+                      : "text-[#4B526D]"
+                  }`}
+                >
+                  <CloudOff className="h-5 w-5" />
+                  <span>Offline</span>
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       )}
@@ -503,13 +564,13 @@ export function AppShell({
 
 export function OnlineStatusDot({ online }: { online: boolean }) {
   return online ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
-      <Wifi className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+      <Wifi className="h-3.5 w-3.5" />
       Online
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-extrabold text-red-700 ring-1 ring-red-200">
-      <WifiOff className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800 ring-1 ring-red-200">
+      <WifiOff className="h-3.5 w-3.5" />
       Offline
     </span>
   );
