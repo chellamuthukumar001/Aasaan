@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const VIDEO_URL = "/aasaan-loading.mp4?v=6";
-const POSTER_URL = "/aasaan-loading-poster.png?v=6";
+const VIDEO_URL = "/aasaan-loading.mp4?v=7";
+const POSTER_URL = "/aasaan-loading-poster.png?v=7";
 
 /**
  * Full-screen 5-second pure-white launch splash playing `public/aasaan-loading.mp4`
@@ -25,7 +25,7 @@ export function VideoSplash() {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
     try {
-      sessionStorage.setItem("aasaan_splash_v3_seen", "1");
+      sessionStorage.setItem("aasaan_splash_v4_seen", "1");
     } catch {
       // ignore storage restrictions
     }
@@ -41,7 +41,7 @@ export function VideoSplash() {
     // Skip on subsequent full-page reloads in the same tab session;
     // Replay Intro on /login removes this key so users can watch again.
     try {
-      if (sessionStorage.getItem("aasaan_splash_v3_seen") === "1") {
+      if (sessionStorage.getItem("aasaan_splash_v4_seen") === "1") {
         dismissedRef.current = true;
         const t = setTimeout(() => setVisible(false), 0);
         return () => clearTimeout(t);
