@@ -168,3 +168,9 @@ export const CreateMatchRejectionSchema = z.object({
 export const ReviewMatchRejectionSchema = z.object({
   status: z.enum(["approved", "dismissed"]),
 });
+
+export const CreateMachineChangeSchema = z.object({
+  machine_id: z.string().min(1),
+  change_type: z.enum(["part", "machine"]),
+  summary: z.string().trim().min(3).max(400),
+});

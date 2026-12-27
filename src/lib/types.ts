@@ -71,6 +71,8 @@ export interface RepairRecord {
   beginner_pitfall?: string | null;
   sound_audio_path?: string | null;
   sound_audio_mime?: string | null;
+  needs_review?: boolean;
+  review_reason?: string | null;
 }
 
 export interface RepairTranslation {
@@ -237,5 +239,18 @@ export interface MatchRejection {
   status: "pending" | "approved" | "dismissed";
   reviewed_by: string | null;
   reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface MachineChange {
+  id: string;
+  workshop_id: string;
+  machine_id: string;
+  machine_name?: string;
+  change_type: "part" | "machine";
+  summary: string;
+  created_by: string;
+  creator_name: string;
+  flagged_count: number;
   created_at: string;
 }

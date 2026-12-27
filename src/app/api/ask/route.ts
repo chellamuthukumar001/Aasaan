@@ -319,6 +319,8 @@ export async function POST(req: Request) {
         parts: repair.parts,
         created_at: repair.created_at,
         is_sample: repair.is_sample,
+        needs_review: Boolean(repair.needs_review),
+        review_reason: repair.review_reason || null,
         original: {
           symptom: repair.symptom,
           cause: repair.cause,

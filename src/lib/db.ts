@@ -16,6 +16,7 @@ import type {
   BetaFeedbackEntry,
   FeedbackCapability,
   Machine,
+  MachineChange,
   MatchRejection,
   OpenFault,
   RepairRecord,
@@ -42,6 +43,7 @@ interface LocalDbShape {
   spare_parts?: SparePartRecord[];
   training_attempts?: TrainingAttempt[];
   match_rejections?: MatchRejection[];
+  machine_changes?: MachineChange[];
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
@@ -1522,6 +1524,149 @@ export async function reviewMatchRejection(params: {
   hit.status = params.status;
   hit.reviewed_by = params.reviewerId;
   hit.reviewed_at = now;
+  writeLocalDb(db);
+  return hit;
+}
+
+// ---------------------------------------------------------------------------
+// Feature 5: Fading Knowledge Alert (machine/part changes flag older fixes)
+// ---------------------------------------------------------------------------
+export async function createMachineChangeAndFlagRepairs(params: {
+  workshopId: string;
+  machineId: string;
+  changeType: "part" | "machine";
+  summary: string;
+  createdBy: string;
+  creatorName: string;
+}): Promise<{ change: MachineChange; flaggedCount: number }> {
+  const now = new Date().toISOString();
+  const reason = `${params.changeType === "part" ? "Part" : "Machine"} change: ${params.summary}`;
+
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data: flagged, error: flagErr } = await sb
+      .from("repairs")
+      .update({ needs_review: true, review_reason: reason })
+      .eq("workshop_id", params.workshopId)
+      .eq("machine_id", params.machineId)
+      .eq("status", "approved")
+      .select("id");
+
+    const flaggedCount = !flagErr && flagged ? flagged.length : 0;
+
+    const { data, error } = await sb
+      .from("machine_changes")
+      .insert({
+        workshop_id: params.workshopId,
+        machine_id: params.machineId,
+        change_type: params.changeType,
+        summary: params.summary,
+        created_by: params.createdBy,
+        creator_name: params.creatorName,
+        flagged_count: flaggedCount,
+      })
+      .select("*")
+      .single();
+    if (!error && data) {
+      return { change: data as MachineChange, flaggedCount };
+    }
+    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(error.message);
+    }
+  }
+
+  const db = readLocalDb();
+  if (!db.machine_changes) db.machine_changes = [];
+  const machine = db.machines.find(
+    (m) => m.id === params.machineId && m.workshop_id === params.workshopId
+  );
+  let flaggedCount = 0;
+  for (const r of db.repairs) {
+    if (
+      r.workshop_id === params.workshopId &&
+      r.machine_id === params.machineId &&
+      r.status === "approved"
+    ) {
+      r.needs_review = true;
+      r.review_reason = reason;
+      flaggedCount += 1;
+    }
+  }
+  const entry: MachineChange = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    machine_id: params.machineId,
+    machine_name: machine?.name,
+    change_type: params.changeType,
+    summary: params.summary,
+    created_by: params.createdBy,
+    creator_name: params.creatorName,
+    flagged_count: flaggedCount,
+    created_at: now,
+  };
+  db.machine_changes.unshift(entry);
+  writeLocalDb(db);
+  return { change: entry, flaggedCount };
+}
+
+export async function listMachineChanges(
+  workshopId: string
+): Promise<MachineChange[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("machine_changes")
+      .select("*")
+      .eq("workshop_id", workshopId)
+      .order("created_at", { ascending: false });
+    if (!error && data) {
+      const machines = await listMachines(workshopId);
+      const nameById = new Map(machines.map((m) => [m.id, m.name]));
+      return (data as MachineChange[]).map((c) => ({
+        ...c,
+        machine_name: nameById.get(c.machine_id) || "Machine",
+      }));
+    }
+  }
+  const db = readLocalDb();
+  const nameById = new Map(
+    db.machines
+      .filter((m) => m.workshop_id === workshopId)
+      .map((m) => [m.id, m.name])
+  );
+  return (db.machine_changes || [])
+    .filter((c) => c.workshop_id === workshopId)
+    .map((c) => ({
+      ...c,
+      machine_name: c.machine_name || nameById.get(c.machine_id) || "Machine",
+    }));
+}
+
+export async function clearRepairNeedsReview(params: {
+  workshopId: string;
+  repairId: string;
+}): Promise<RepairRecord | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repairs")
+      .update({ needs_review: false, review_reason: null })
+      .eq("workshop_id", params.workshopId)
+      .eq("id", params.repairId)
+      .select("*")
+      .maybeSingle();
+    if (!error && data) return data as RepairRecord;
+    if (error && !/column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(error.message);
+    }
+  }
+  const db = readLocalDb();
+  const hit = db.repairs.find(
+    (r) => r.workshop_id === params.workshopId && r.id === params.repairId
+  );
+  if (!hit) return null;
+  hit.needs_review = false;
+  hit.review_reason = null;
   writeLocalDb(db);
   return hit;
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -28,6 +29,8 @@ export interface AskMatchCardData {
   parts: string[];
   created_at: string;
   is_sample: boolean;
+  needs_review?: boolean;
+  review_reason?: string | null;
   original: {
     symptom: string | null;
     cause: string | null;
@@ -156,6 +159,19 @@ export function RepairAnswerCard({
       </div>
 
       <div className="space-y-3 p-4">
+        {match.needs_review && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <div className="font-extrabold">Needs technician review</div>
+              <p className="mt-0.5 font-medium">
+                {match.review_reason ||
+                  "A part or machine change was logged after this repair. Double-check before applying."}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Spoken translated audio (Bulbul TTS) */}
         {match.translated?.tts_audio_url ? (
           <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">

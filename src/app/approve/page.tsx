@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Languages,
@@ -104,6 +105,25 @@ function ApprovePageInner() {
             ? "Note approved — Prism will now factor this into matching."
             : "Note dismissed — ignored during matching."
         );
+        await loadData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleClearReview = async (id: string) => {
+    setBusyId(id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/repairs/${id}/review`, {
+        method: "PATCH",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice(data.error || "Could not clear review flag.");
+      } else {
+        setNotice("Marked still valid — fading knowledge warning cleared.");
         await loadData();
       }
     } finally {
@@ -352,6 +372,12 @@ function ApprovePageInner() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {r.needs_review && (
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                          <AlertTriangle className="h-3 w-3" />
+                          Needs review
+                        </span>
+                      )}
                       {r.is_sample && (
                         <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
                           {cfg.ui.sampleBadge}
@@ -362,6 +388,26 @@ function ApprovePageInner() {
                       </span>
                     </div>
                   </div>
+
+                  {r.needs_review && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                      <span className="font-semibold">
+                        <b>Outdated check:</b>{" "}
+                        {r.review_reason ||
+                          "A part or machine change was logged after this repair."}
+                      </span>
+                      {(user.role === "owner" || user.role === "technician") && (
+                        <button
+                          type="button"
+                          disabled={busyId === r.id}
+                          onClick={() => handleClearReview(r.id)}
+                          className="min-h-[40px] rounded-lg bg-[#1B1C4B] px-3 text-[11px] font-bold text-white disabled:opacity-60"
+                        >
+                          Mark Still Valid
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <div className="space-y-1.5 text-xs text-slate-800">
                     {r.symptom && (

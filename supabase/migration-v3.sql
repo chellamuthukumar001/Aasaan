@@ -37,3 +37,23 @@ alter table public.match_rejections enable row level security;
 alter table public.repairs
   add column if not exists sound_audio_path text,
   add column if not exists sound_audio_mime text;
+
+-- Feature 5: Fading knowledge alert (part/machine changes flag older fixes)
+alter table public.repairs
+  add column if not exists needs_review boolean not null default false,
+  add column if not exists review_reason text;
+
+create table if not exists public.machine_changes (
+  id uuid primary key default gen_random_uuid(),
+  workshop_id uuid not null references public.workshops(id) on delete cascade,
+  machine_id uuid not null references public.machines(id) on delete cascade,
+  change_type text not null check (change_type in ('part', 'machine')),
+  summary text not null,
+  created_by uuid not null references public.users(id),
+  creator_name text not null,
+  flagged_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_machine_changes_workshop on public.machine_changes (workshop_id, machine_id, created_at desc);
+alter table public.machine_changes enable row level security;
