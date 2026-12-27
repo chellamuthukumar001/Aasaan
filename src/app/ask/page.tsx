@@ -414,6 +414,8 @@ function AskPageInner() {
                     match={m}
                     lang={lang}
                     index={idx}
+                    machineId={machineId}
+                    queryText={queryText}
                   />
                 ))}
               </div>

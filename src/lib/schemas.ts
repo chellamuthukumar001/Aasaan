@@ -152,3 +152,15 @@ export const TrainingEvalOutputSchema = z.object({
   missed_points: z.array(z.string().trim().min(1)).max(5).default([]),
   coach_feedback: z.string().trim().min(1).max(500),
 });
+
+export const CreateMatchRejectionSchema = z.object({
+  machine_id: z.string().min(1),
+  repair_id: z.string().min(1),
+  record_code: z.string().trim().min(1).max(40),
+  query_text: z.string().trim().min(2).max(1000),
+  reason: z.string().trim().min(3).max(500),
+});
+
+export const ReviewMatchRejectionSchema = z.object({
+  status: z.enum(["approved", "dismissed"]),
+});

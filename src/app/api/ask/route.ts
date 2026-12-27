@@ -6,6 +6,7 @@ import {
   getCachedTranslation,
   getMachineById,
   getMachineByQrId,
+  listMatchRejections,
   listRepairs,
   upsertCachedTranslation,
 } from "@/lib/db";
@@ -107,6 +108,20 @@ export async function POST(req: Request) {
       }
     }
 
+    // Load ONLY owner-approved "Not this one" notes for this machine;
+    // pending or dismissed notes never influence matching.
+    const approvedRejections = await listMatchRejections({
+      workshopId: session.workshopId,
+      machineId: machine.id,
+      status: "approved",
+    });
+    const rejectionMap = new Map<string, string[]>();
+    for (const rej of approvedRejections) {
+      const list = rejectionMap.get(rej.repair_id) || [];
+      list.push(`Query "${rej.query_text.slice(0, 120)}" did not match: ${rej.reason}`);
+      rejectionMap.set(rej.repair_id, list);
+    }
+
     // Sarvam Prism (POST /v2/systemone) scores every approved candidate AND rates urgency
     const prismResult = await scoreRepairsWithPrism({
       query: parsed.data.query,
@@ -120,6 +135,7 @@ export async function POST(req: Request) {
         parts: r.parts,
         language: r.language,
         transcript: r.transcript,
+        rejection_notes: rejectionMap.get(r.id),
       })),
       onTelemetry,
     });

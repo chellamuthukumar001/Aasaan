@@ -7,6 +7,8 @@ import {
   ChevronUp,
   Clock,
   Languages,
+  ThumbsDown,
+  ThumbsUp,
   Volume2,
   Wrench,
 } from "lucide-react";
@@ -57,14 +59,55 @@ export function RepairAnswerCard({
   match,
   lang,
   index,
+  machineId,
+  queryText,
 }: {
   match: AskMatchCardData;
   lang: LangCode;
   index: number;
+  machineId?: string;
+  queryText?: string;
 }) {
   const cfg = getLangConfig(lang);
   const srcCfg = getLangConfig(match.source_language);
   const [showOriginal, setShowOriginal] = useState(index === 0);
+  const [outcome, setOutcome] = useState<"worked" | "not_this" | "submitted" | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectBusy, setRejectBusy] = useState(false);
+  const [rejectErr, setRejectErr] = useState<string | null>(null);
+
+  const submitRejection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!machineId || rejectReason.trim().length < 3) {
+      setRejectErr("Please explain why this fix did not match.");
+      return;
+    }
+    setRejectBusy(true);
+    setRejectErr(null);
+    try {
+      const res = await fetch("/api/ask/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          machine_id: machineId,
+          repair_id: match.repair_id,
+          record_code: match.record_code,
+          query_text: queryText?.trim() || "Match rejected",
+          reason: rejectReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRejectErr(data.error || "Could not send note.");
+        return;
+      }
+      setOutcome("submitted");
+    } catch {
+      setRejectErr("Network error. Please retry.");
+    } finally {
+      setRejectBusy(false);
+    }
+  };
 
   const displaySymptom = match.translated?.symptom || match.original.symptom;
   const displayCause = match.translated?.cause || match.original.cause;
@@ -253,6 +296,76 @@ export function RepairAnswerCard({
                 “{match.original.transcript}”
               </p>
             </div>
+          )}
+        </div>
+
+        {/* Worker outcome: Worked / Not this (owner reviews before affecting matching) */}
+        <div className="space-y-2 border-t border-slate-100 pt-3">
+          {outcome === "worked" ? (
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-sm font-bold text-emerald-800">
+              Glad it worked!
+            </div>
+          ) : outcome === "submitted" ? (
+            <div className="rounded-xl bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-900">
+              Saved for owner review — will affect future matching once approved.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setOutcome("worked")}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-bold text-emerald-800"
+              >
+                <ThumbsUp className="h-4 w-4" />
+                Worked
+              </button>
+              <button
+                type="button"
+                onClick={() => setOutcome("not_this")}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-[#1B1C4B]"
+              >
+                <ThumbsDown className="h-4 w-4" />
+                Not this
+              </button>
+            </div>
+          )}
+
+          {outcome === "not_this" && (
+            <form
+              onSubmit={submitRejection}
+              className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3"
+            >
+              <label className="block text-xs font-bold text-[#1B1C4B]">
+                Why is this not the right fix?
+              </label>
+              <input
+                type="text"
+                required
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Different noise, motor stopped instead of overheating"
+                className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              />
+              {rejectErr && (
+                <p className="text-xs font-semibold text-red-700">{rejectErr}</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOutcome(null)}
+                  className="min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={rejectBusy}
+                  className="min-h-[44px] flex-[2] rounded-xl bg-[#1B1C4B] text-xs font-bold text-white disabled:opacity-60"
+                >
+                  {rejectBusy ? "Sending…" : "Send for Owner Review"}
+                </button>
+              </div>
+            </form>
           )}
         </div>
 

@@ -16,6 +16,7 @@ import type {
   BetaFeedbackEntry,
   FeedbackCapability,
   Machine,
+  MatchRejection,
   OpenFault,
   RepairRecord,
   RepairTranslation,
@@ -40,6 +41,7 @@ interface LocalDbShape {
   workshop_settings?: WorkshopSettings[];
   spare_parts?: SparePartRecord[];
   training_attempts?: TrainingAttempt[];
+  match_rejections?: MatchRejection[];
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
@@ -1394,6 +1396,128 @@ export async function listTrainingAttempts(
   return (db.training_attempts || [])
     .filter((t) => t.workshop_id === workshopId)
     .slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Feature 2: Match Rejections ("Not this one" — owner approves before matching)
+// ---------------------------------------------------------------------------
+export async function createMatchRejection(params: {
+  workshopId: string;
+  machineId: string;
+  repairId: string;
+  recordCode: string;
+  queryText: string;
+  reason: string;
+  reportedBy: string;
+  reporterName: string;
+}): Promise<MatchRejection> {
+  const now = new Date().toISOString();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("match_rejections")
+      .insert({
+        workshop_id: params.workshopId,
+        machine_id: params.machineId,
+        repair_id: params.repairId,
+        record_code: params.recordCode,
+        query_text: params.queryText,
+        reason: params.reason,
+        reported_by: params.reportedBy,
+        reporter_name: params.reporterName,
+        status: "pending",
+      })
+      .select("*")
+      .single();
+    if (!error && data) return data as MatchRejection;
+    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(error.message);
+    }
+  }
+
+  const db = readLocalDb();
+  if (!db.match_rejections) db.match_rejections = [];
+  const entry: MatchRejection = {
+    id: crypto.randomUUID(),
+    workshop_id: params.workshopId,
+    machine_id: params.machineId,
+    repair_id: params.repairId,
+    record_code: params.recordCode,
+    query_text: params.queryText,
+    reason: params.reason,
+    reported_by: params.reportedBy,
+    reporter_name: params.reporterName,
+    status: "pending",
+    reviewed_by: null,
+    reviewed_at: null,
+    created_at: now,
+  };
+  db.match_rejections.unshift(entry);
+  writeLocalDb(db);
+  return entry;
+}
+
+export async function listMatchRejections(params: {
+  workshopId: string;
+  machineId?: string;
+  status?: "pending" | "approved" | "dismissed";
+}): Promise<MatchRejection[]> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    let q = sb
+      .from("match_rejections")
+      .select("*")
+      .eq("workshop_id", params.workshopId)
+      .order("created_at", { ascending: false });
+    if (params.machineId) q = q.eq("machine_id", params.machineId);
+    if (params.status) q = q.eq("status", params.status);
+    const { data, error } = await q;
+    if (!error && data) return data as MatchRejection[];
+  }
+  const db = readLocalDb();
+  return (db.match_rejections || []).filter((r) => {
+    if (r.workshop_id !== params.workshopId) return false;
+    if (params.machineId && r.machine_id !== params.machineId) return false;
+    if (params.status && r.status !== params.status) return false;
+    return true;
+  });
+}
+
+export async function reviewMatchRejection(params: {
+  workshopId: string;
+  rejectionId: string;
+  status: "approved" | "dismissed";
+  reviewerId: string;
+}): Promise<MatchRejection | null> {
+  const now = new Date().toISOString();
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("match_rejections")
+      .update({
+        status: params.status,
+        reviewed_by: params.reviewerId,
+        reviewed_at: now,
+      })
+      .eq("workshop_id", params.workshopId)
+      .eq("id", params.rejectionId)
+      .select("*")
+      .maybeSingle();
+    if (!error && data) return data as MatchRejection;
+    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(error.message);
+    }
+  }
+  const db = readLocalDb();
+  const hit = (db.match_rejections || []).find(
+    (r) => r.workshop_id === params.workshopId && r.id === params.rejectionId
+  );
+  if (!hit) return null;
+  hit.status = params.status;
+  hit.reviewed_by = params.reviewerId;
+  hit.reviewed_at = now;
+  writeLocalDb(db);
+  return hit;
 }
 
 export type { UserRole };

@@ -29,6 +29,8 @@ export interface PrismMatchCandidate {
   parts: string[];
   language: string;
   transcript: string;
+  /** Owner-approved "Not this one" notes only (pending/dismissed never included). */
+  rejection_notes?: string[];
 }
 
 export interface PrismScoredMatch {
@@ -108,7 +110,7 @@ export async function scoreRepairsWithPrism(params: {
   for (const c of params.candidates) {
     questions[`match_${c.record_code}`] = {
       type: "noul",
-      instructions: `Does past_repairs["${c.record_code}"] genuinely describe the same or very similar mechanical/electrical fault as new_fault_query (compare meaning across Tamil, Hindi, English, and code-mixed speech)?`,
+      instructions: `Does past_repairs["${c.record_code}"] genuinely describe the same or very similar mechanical/electrical fault as new_fault_query (compare meaning across Tamil, Hindi, English, and code-mixed speech)? If approved_not_this_notes lists a reason why this record did NOT match a similar query, lower the match probability accordingly.`,
     };
   }
 
@@ -121,6 +123,9 @@ export async function scoreRepairsWithPrism(params: {
       fix: c.fix,
       parts: c.parts,
       transcript: c.transcript.slice(0, 350),
+      ...(c.rejection_notes && c.rejection_notes.length > 0
+        ? { approved_not_this_notes: c.rejection_notes.slice(0, 5) }
+        : {}),
     };
   }
 

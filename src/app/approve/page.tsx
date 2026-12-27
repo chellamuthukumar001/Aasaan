@@ -16,9 +16,9 @@ import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { getLangConfig } from "@/lib/languages";
-import type { OpenFault, RepairRecord } from "@/lib/types";
+import type { MatchRejection, OpenFault, RepairRecord } from "@/lib/types";
 
-type TabKey = "pending" | "approved" | "rejected" | "faults";
+type TabKey = "pending" | "approved" | "rejected" | "faults" | "rejections";
 
 function ApprovePageInner() {
   const params = useSearchParams();
@@ -30,13 +30,15 @@ function ApprovePageInner() {
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [repairs, setRepairs] = useState<RepairRecord[]>([]);
   const [faults, setFaults] = useState<OpenFault[]>([]);
+  const [rejections, setRejections] = useState<MatchRejection[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const [rRes, fRes] = await Promise.all([
+    const [rRes, fRes, rejRes] = await Promise.all([
       fetch("/api/repairs"),
       fetch("/api/faults"),
+      fetch("/api/ask/feedback"),
     ]);
     if (rRes.ok) {
       const d = await rRes.json();
@@ -46,13 +48,21 @@ function ApprovePageInner() {
       const d = await fRes.json();
       setFaults(d.faults || []);
     }
+    if (rejRes.ok) {
+      const d = await rejRes.json();
+      setRejections(d.rejections || []);
+    }
   }, []);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([fetch("/api/repairs"), fetch("/api/faults")])
-      .then(async ([rRes, fRes]) => {
+    Promise.all([
+      fetch("/api/repairs"),
+      fetch("/api/faults"),
+      fetch("/api/ask/feedback"),
+    ])
+      .then(async ([rRes, fRes, rejRes]) => {
         if (cancelled) return;
         if (rRes.ok) {
           const d = await rRes.json();
@@ -62,12 +72,44 @@ function ApprovePageInner() {
           const d = await fRes.json();
           if (!cancelled) setFaults(d.faults || []);
         }
+        if (rejRes.ok) {
+          const d = await rejRes.json();
+          if (!cancelled) setRejections(d.rejections || []);
+        }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [user]);
+
+  const handleRejectionReview = async (
+    id: string,
+    status: "approved" | "dismissed"
+  ) => {
+    setBusyId(id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/ask/feedback/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice(data.error || "Action failed.");
+      } else {
+        setNotice(
+          status === "approved"
+            ? "Note approved — Prism will now factor this into matching."
+            : "Note dismissed — ignored during matching."
+        );
+        await loadData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleDecision = async (id: string, status: "approved" | "rejected") => {
     setBusyId(id);
@@ -102,6 +144,7 @@ function ApprovePageInner() {
   const pending = repairs.filter((r) => r.status === "pending");
   const rejected = repairs.filter((r) => r.status === "rejected");
   const openFaults = faults.filter((f) => f.status === "open");
+  const pendingRejections = rejections.filter((r) => r.status === "pending");
 
   const totalDowntime = approved.reduce(
     (sum, r) => sum + (r.downtime_minutes || 0),
@@ -163,22 +206,23 @@ function ApprovePageInner() {
         )}
 
         {/* Filter tabs */}
-        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-200/70 p-1">
+        <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-200/70 p-1">
           {(
             [
               ["pending", `Pending (${pending.length})`],
               ["approved", `Live (${approved.length})`],
               ["rejected", `Rej (${rejected.length})`],
               ["faults", `Open (${openFaults.length})`],
+              ["rejections", `Not this (${pendingRejections.length})`],
             ] as Array<[TabKey, string]>
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+              className={`min-h-[40px] flex-1 basis-[28%] rounded-xl px-2 py-2 text-[11px] font-extrabold transition ${
                 tab === key
-                  ? "bg-white text-slate-900 shadow-sm"
+                  ? "bg-white text-[#1B1C4B] shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -187,7 +231,68 @@ function ApprovePageInner() {
           ))}
         </div>
 
-        {tab === "faults" ? (
+        {tab === "rejections" ? (
+          <div className="space-y-3">
+            {rejections.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+                No &ldquo;Not this&rdquo; match notes yet.
+              </div>
+            ) : (
+              rejections.map((rej) => (
+                <div
+                  key={rej.id}
+                  className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-lg bg-[#1B1C4B] px-2 py-0.5 text-xs font-extrabold text-white">
+                      {rej.record_code}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        rej.status === "approved"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : rej.status === "dismissed"
+                            ? "bg-slate-200 text-slate-600"
+                            : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {rej.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    <b>Query:</b> &ldquo;{rej.query_text}&rdquo;
+                  </p>
+                  <p className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-slate-900">
+                    <b>Why not:</b> {rej.reason}
+                  </p>
+                  <div className="text-[11px] text-slate-500">
+                    Reported by {rej.reporter_name}
+                  </div>
+                  {user.role === "owner" && rej.status === "pending" && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busyId === rej.id}
+                        onClick={() => handleRejectionReview(rej.id, "dismissed")}
+                        className="min-h-[48px] rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+                      >
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === rej.id}
+                        onClick={() => handleRejectionReview(rej.id, "approved")}
+                        className="min-h-[48px] rounded-xl bg-[#1B1C4B] text-xs font-bold text-white"
+                      >
+                        Approve Note
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        ) : tab === "faults" ? (
           <div className="space-y-3">
             {openFaults.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">

@@ -221,3 +221,19 @@ export interface DowntimeCostItem {
   total_minutes: number;
   estimated_cost: number;
 }
+
+export interface MatchRejection {
+  id: string;
+  workshop_id: string;
+  machine_id: string;
+  repair_id: string;
+  record_code: string;
+  query_text: string;
+  reason: string;
+  reported_by: string;
+  reporter_name: string;
+  status: "pending" | "approved" | "dismissed";
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
