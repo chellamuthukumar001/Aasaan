@@ -56,6 +56,8 @@ export const SaveRepairSchema = z.object({
   beginner_pitfall: z.string().trim().max(500).nullable().optional(),
   sound_audio_path: z.string().trim().max(300).nullable().optional(),
   sound_audio_mime: z.string().trim().max(100).nullable().optional(),
+  /** When true (e.g. Retirement Mode / guided interview), always save as `pending` draft even for owners. */
+  force_pending: z.boolean().optional(),
 });
 
 export const MatchOutputSchema = z.object({

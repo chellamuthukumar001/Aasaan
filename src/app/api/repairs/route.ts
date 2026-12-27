@@ -87,10 +87,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // Owners approving their own entry or AUTO_APPROVE_NEW_REPAIRS=true -> approved;
-    // otherwise technician entries go to Owner Approval queue as pending.
-    const initialStatus =
-      env.autoApproveNewRepairs() || session.role === "owner"
+    // Retirement mode & explicit draft requests ALWAYS enter as pending for review.
+    const initialStatus = parsed.data.force_pending
+      ? "pending"
+      : env.autoApproveNewRepairs() || session.role === "owner"
         ? "approved"
         : "pending";
 
