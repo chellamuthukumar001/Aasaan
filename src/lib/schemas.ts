@@ -54,6 +54,8 @@ export const SaveRepairSchema = z.object({
   noticed_first: z.string().trim().max(500).nullable().optional(),
   ruled_out: z.string().trim().max(500).nullable().optional(),
   beginner_pitfall: z.string().trim().max(500).nullable().optional(),
+  sound_audio_path: z.string().trim().max(300).nullable().optional(),
+  sound_audio_mime: z.string().trim().max(100).nullable().optional(),
 });
 
 export const MatchOutputSchema = z.object({

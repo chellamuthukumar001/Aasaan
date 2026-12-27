@@ -32,3 +32,8 @@ create table if not exists public.match_rejections (
 
 create index if not exists idx_match_rejections_workshop on public.match_rejections (workshop_id, machine_id, status, created_at desc);
 alter table public.match_rejections enable row level security;
+
+-- Feature 3: Sound fingerprint (playback-only machine sound clip; no AI diagnosis)
+alter table public.repairs
+  add column if not exists sound_audio_path text,
+  add column if not exists sound_audio_mime text;

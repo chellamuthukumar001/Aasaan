@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, Volume2 } from "lucide-react";
 import { getLangConfig, type LangCode } from "@/lib/languages";
 import type { Machine } from "@/lib/types";
+import { VoiceRecorder, type RecordedClip } from "./VoiceRecorder";
 
 export interface DraftRepairFields {
   machine_id: string;
@@ -19,6 +20,8 @@ export interface DraftRepairFields {
   noticed_first?: string;
   ruled_out?: string;
   beginner_pitfall?: string;
+  sound_audio_path?: string | null;
+  sound_audio_mime?: string | null;
 }
 
 interface RepairExtractFormProps {
@@ -43,6 +46,40 @@ export function RepairExtractForm({
   const cfg = getLangConfig(lang);
   const [fields, setFields] = useState<DraftRepairFields>(initial);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showSoundRecorder, setShowSoundRecorder] = useState(false);
+  const [soundClip, setSoundClip] = useState<RecordedClip | null>(null);
+  const [uploadingSound, setUploadingSound] = useState(false);
+  const [soundNotice, setSoundNotice] = useState<string | null>(null);
+
+  const handleUploadSound = async (clip: RecordedClip) => {
+    setSoundClip(clip);
+    setUploadingSound(true);
+    setSoundNotice(null);
+    try {
+      const form = new FormData();
+      const ext = clip.mimeType.includes("mp4") ? "m4a" : "webm";
+      form.append("file", clip.blob, `machine-sound.${ext}`);
+      const res = await fetch("/api/repairs/sound", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSoundNotice(data.error || "Could not attach sound clip.");
+        return;
+      }
+      setFields((prev) => ({
+        ...prev,
+        sound_audio_path: data.sound_audio_path,
+        sound_audio_mime: data.sound_audio_mime,
+      }));
+      setSoundNotice("Machine sound attached (playback only — no AI diagnosis).");
+    } catch {
+      setSoundNotice("Network error while uploading sound clip.");
+    } finally {
+      setUploadingSound(false);
+    }
+  };
 
   const update = <K extends keyof DraftRepairFields>(
     key: K,
@@ -227,6 +264,58 @@ export function RepairExtractForm({
             className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
           />
         </div>
+      </div>
+
+      <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#1B1C4B]">
+            <Volume2 className="h-4 w-4 text-[#F28C28]" />
+            Machine Sound (Optional)
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSoundRecorder((s) => !s)}
+            className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-[#1B1C4B]"
+          >
+            {showSoundRecorder
+              ? "Hide"
+              : fields.sound_audio_path
+                ? "Replace"
+                : "Attach Sound"}
+          </button>
+        </div>
+        <p className="text-xs text-slate-600">
+          Reference playback only. Aasaan does <b>not</b> diagnose faults from
+          sound.
+        </p>
+        {uploadingSound && (
+          <div className="text-xs font-semibold text-[#1B1C4B]">
+            Uploading sound clip…
+          </div>
+        )}
+        {soundNotice && (
+          <div className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 ring-1 ring-slate-200">
+            {soundNotice}
+          </div>
+        )}
+        {showSoundRecorder && (
+          <VoiceRecorder
+            lang={lang}
+            draftKey="sound-fingerprint-draft"
+            externalClip={soundClip}
+            busy={uploadingSound}
+            onClipReady={handleUploadSound}
+            onClear={() => {
+              setSoundClip(null);
+              setFields((prev) => ({
+                ...prev,
+                sound_audio_path: null,
+                sound_audio_mime: null,
+              }));
+              setSoundNotice(null);
+            }}
+          />
+        )}
       </div>
 
       <div className="flex gap-2.5 pt-1">

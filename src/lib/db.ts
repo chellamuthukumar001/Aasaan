@@ -557,6 +557,8 @@ export async function createRepair(params: {
   noticedFirst?: string | null;
   ruledOut?: string | null;
   beginnerPitfall?: string | null;
+  soundAudioPath?: string | null;
+  soundAudioMime?: string | null;
 }): Promise<RepairRecord> {
   const recordCode = makeRecordCode();
 
@@ -586,6 +588,8 @@ export async function createRepair(params: {
       noticed_first: params.noticedFirst ?? null,
       ruled_out: params.ruledOut ?? null,
       beginner_pitfall: params.beginnerPitfall ?? null,
+      sound_audio_path: params.soundAudioPath ?? null,
+      sound_audio_mime: params.soundAudioMime ?? null,
     };
     let { data, error } = await sb
       .from("repairs")
@@ -636,6 +640,8 @@ export async function createRepair(params: {
     noticed_first: params.noticedFirst ?? null,
     ruled_out: params.ruledOut ?? null,
     beginner_pitfall: params.beginnerPitfall ?? null,
+    sound_audio_path: params.soundAudioPath ?? null,
+    sound_audio_mime: params.soundAudioMime ?? null,
   };
   db.repairs.unshift(created);
   writeLocalDb(db);

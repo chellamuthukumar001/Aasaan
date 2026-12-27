@@ -68,11 +68,21 @@ export async function POST(req: Request) {
       );
     }
 
-    // Safety: ensure audio_path (if sent) is strictly scoped to this workshop
+    // Safety: ensure audio_path and sound_audio_path (if sent) are strictly scoped to this workshop
     const audioPath = parsed.data.audio_path || null;
     if (audioPath && !audioPath.startsWith(`workshops/${session.workshopId}/`)) {
       return NextResponse.json(
         { error: "Invalid audio reference for this workshop." },
+        { status: 403 }
+      );
+    }
+    const soundAudioPath = parsed.data.sound_audio_path || null;
+    if (
+      soundAudioPath &&
+      !soundAudioPath.startsWith(`workshops/${session.workshopId}/`)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid sound clip reference for this workshop." },
         { status: 403 }
       );
     }
@@ -103,6 +113,8 @@ export async function POST(req: Request) {
       noticedFirst: parsed.data.noticed_first || null,
       ruledOut: parsed.data.ruled_out || null,
       beginnerPitfall: parsed.data.beginner_pitfall || null,
+      soundAudioPath,
+      soundAudioMime: parsed.data.sound_audio_mime || null,
     });
 
     if (parsed.data.resolve_fault_id) {

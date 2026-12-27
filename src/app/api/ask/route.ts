@@ -328,6 +328,9 @@ export async function POST(req: Request) {
           beginner_pitfall: repair.beginner_pitfall || null,
           transcript: repair.transcript,
           audio_url: repair.audio_path ? `/api/repairs/${repair.id}/audio` : null,
+          sound_audio_url: repair.sound_audio_path
+            ? `/api/repairs/${repair.id}/sound`
+            : null,
         },
         translated: cached
           ? {

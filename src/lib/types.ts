@@ -69,6 +69,8 @@ export interface RepairRecord {
   noticed_first?: string | null;
   ruled_out?: string | null;
   beginner_pitfall?: string | null;
+  sound_audio_path?: string | null;
+  sound_audio_mime?: string | null;
 }
 
 export interface RepairTranslation {

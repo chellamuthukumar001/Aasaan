@@ -263,6 +263,8 @@ function RecordPageInner() {
           noticed_first: fields.noticed_first?.trim() || null,
           ruled_out: fields.ruled_out?.trim() || null,
           beginner_pitfall: fields.beginner_pitfall?.trim() || null,
+          sound_audio_path: fields.sound_audio_path || null,
+          sound_audio_mime: fields.sound_audio_mime || null,
         }),
       });
       const data = await res.json();

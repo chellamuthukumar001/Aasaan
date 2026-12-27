@@ -426,6 +426,18 @@ function ApprovePageInner() {
                       className="w-full"
                     />
                   )}
+                  {r.sound_audio_path && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                      <div className="mb-1 text-[11px] font-bold text-[#1B1C4B]">
+                        Machine Sound (playback only — no diagnosis)
+                      </div>
+                      <audio
+                        src={`/api/repairs/${r.id}/sound`}
+                        controls
+                        className="w-full"
+                      />
+                    </div>
+                  )}
 
                   <p className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5 text-[11px] italic text-slate-600">
                     “{r.transcript}”

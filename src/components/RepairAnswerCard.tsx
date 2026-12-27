@@ -37,6 +37,7 @@ export interface AskMatchCardData {
     beginner_pitfall?: string | null;
     transcript: string;
     audio_url: string | null;
+    sound_audio_url?: string | null;
   };
   translated: {
     symptom: string | null;
@@ -261,6 +262,21 @@ export function RepairAnswerCard({
             By {match.technician_name}
           </span>
         </div>
+
+        {/* Sound fingerprint: playback ONLY (no AI diagnosis from sound) */}
+        {match.original.sound_audio_url && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold text-[#1B1C4B]">
+              <Volume2 className="h-4 w-4 text-[#F28C28]" />
+              Machine Sound (playback only — no diagnosis)
+            </div>
+            <audio
+              src={match.original.sound_audio_url}
+              controls
+              className="w-full"
+            />
+          </div>
+        )}
 
         {/* Original Tamil/Source Audio & Transcript */}
         <div className="border-t border-slate-100 pt-2">
