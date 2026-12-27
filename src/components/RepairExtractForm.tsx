@@ -16,6 +16,9 @@ export interface DraftRepairFields {
   transcript: string;
   audio_path: string | null;
   audio_mime: string | null;
+  noticed_first?: string;
+  ruled_out?: string;
+  beginner_pitfall?: string;
 }
 
 interface RepairExtractFormProps {
@@ -182,6 +185,48 @@ export function RepairExtractForm({
           onChange={(e) => update("transcript", e.target.value)}
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-[#1e3a5f] focus:outline-none"
         />
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <div className="text-xs font-extrabold uppercase tracking-wide text-[#1B1C4B]">
+          Expert&apos;s Three Questions (Optional)
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">
+            What did you notice first?
+          </label>
+          <input
+            type="text"
+            value={fields.noticed_first || ""}
+            onChange={(e) => update("noticed_first", e.target.value)}
+            placeholder="Skipped if blank"
+            className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">
+            What did you rule out?
+          </label>
+          <input
+            type="text"
+            value={fields.ruled_out || ""}
+            onChange={(e) => update("ruled_out", e.target.value)}
+            placeholder="Skipped if blank"
+            className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">
+            What might a beginner get wrong?
+          </label>
+          <input
+            type="text"
+            value={fields.beginner_pitfall || ""}
+            onChange={(e) => update("beginner_pitfall", e.target.value)}
+            placeholder="Skipped if blank"
+            className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          />
+        </div>
       </div>
 
       <div className="flex gap-2.5 pt-1">

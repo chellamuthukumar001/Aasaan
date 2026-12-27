@@ -274,6 +274,28 @@ function ApprovePageInner() {
                         <b className="text-slate-500">Fix:</b> {r.fix}
                       </p>
                     )}
+                    {(r.noticed_first || r.ruled_out || r.beginner_pitfall) && (
+                      <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                        {r.noticed_first && (
+                          <p>
+                            <b className="text-[#1B1C4B]">Noticed first:</b>{" "}
+                            {r.noticed_first}
+                          </p>
+                        )}
+                        {r.ruled_out && (
+                          <p>
+                            <b className="text-[#1B1C4B]">Ruled out:</b>{" "}
+                            {r.ruled_out}
+                          </p>
+                        )}
+                        {r.beginner_pitfall && (
+                          <p>
+                            <b className="text-[#9a3412]">Beginner watch-out:</b>{" "}
+                            {r.beginner_pitfall}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">

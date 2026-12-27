@@ -30,6 +30,9 @@ export interface AskMatchCardData {
     symptom: string | null;
     cause: string | null;
     fix: string | null;
+    noticed_first?: string | null;
+    ruled_out?: string | null;
+    beginner_pitfall?: string | null;
     transcript: string;
     audio_url: string | null;
   };
@@ -38,6 +41,9 @@ export interface AskMatchCardData {
     cause: string | null;
     fix: string | null;
     parts: string | null;
+    noticed_first?: string | null;
+    ruled_out?: string | null;
+    beginner_pitfall?: string | null;
     safety: string;
     tts_audio_url: string | null;
   } | null;
@@ -63,6 +69,12 @@ export function RepairAnswerCard({
   const displaySymptom = match.translated?.symptom || match.original.symptom;
   const displayCause = match.translated?.cause || match.original.cause;
   const displayFix = match.translated?.fix || match.original.fix;
+  const displayNoticed =
+    match.translated?.noticed_first || match.original.noticed_first || null;
+  const displayRuledOut =
+    match.translated?.ruled_out || match.original.ruled_out || null;
+  const displayPitfall =
+    match.translated?.beginner_pitfall || match.original.beginner_pitfall || null;
   const rawParts =
     match.translated?.parts ||
     (match.parts.length > 0 ? match.parts.join(", ") : null);
@@ -159,6 +171,31 @@ export function RepairAnswerCard({
               <p className="mt-0.5 font-semibold leading-relaxed text-slate-900">
                 {displayFix}
               </p>
+            </div>
+          )}
+          {(displayNoticed || displayRuledOut || displayPitfall) && (
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+              <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#1B1C4B]">
+                Expert Notes
+              </span>
+              {displayNoticed && (
+                <p className="leading-relaxed text-slate-800">
+                  <b className="text-[#1B1C4B]">Noticed first:</b>{" "}
+                  {displayNoticed}
+                </p>
+              )}
+              {displayRuledOut && (
+                <p className="leading-relaxed text-slate-800">
+                  <b className="text-[#1B1C4B]">Ruled out:</b>{" "}
+                  {displayRuledOut}
+                </p>
+              )}
+              {displayPitfall && (
+                <p className="leading-relaxed text-slate-800">
+                  <b className="text-[#9a3412]">Beginner watch-out:</b>{" "}
+                  {displayPitfall}
+                </p>
+              )}
             </div>
           )}
         </div>

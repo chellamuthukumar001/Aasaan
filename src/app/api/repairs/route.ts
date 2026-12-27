@@ -100,6 +100,9 @@ export async function POST(req: Request) {
       technicianName: session.name,
       status: initialStatus,
       consentGiven: true,
+      noticedFirst: parsed.data.noticed_first || null,
+      ruledOut: parsed.data.ruled_out || null,
+      beginnerPitfall: parsed.data.beginner_pitfall || null,
     });
 
     if (parsed.data.resolve_fault_id) {

@@ -161,7 +161,15 @@ export async function POST(req: Request) {
 
       if (!cached) {
         try {
-          const [symptomTx, causeTx, fixTx, partsTx] = await Promise.all([
+          const [
+            symptomTx,
+            causeTx,
+            fixTx,
+            partsTx,
+            noticedFirstTx,
+            ruledOutTx,
+            beginnerPitfallTx,
+          ] = await Promise.all([
             repair.symptom
               ? translateText({ text: repair.symptom, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
               : Promise.resolve(null),
@@ -180,6 +188,15 @@ export async function POST(req: Request) {
                   onTelemetry,
                 })
               : Promise.resolve(null),
+            repair.noticed_first
+              ? translateText({ text: repair.noticed_first, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
+              : Promise.resolve(null),
+            repair.ruled_out
+              ? translateText({ text: repair.ruled_out, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
+              : Promise.resolve(null),
+            repair.beginner_pitfall
+              ? translateText({ text: repair.beginner_pitfall, sourceLang, targetLang: replyLang, preserveTerms, onTelemetry })
+              : Promise.resolve(null),
           ]);
 
           // Build spoken script: safety warning ALWAYS spoken first!
@@ -188,6 +205,9 @@ export async function POST(req: Request) {
           if (causeTx) spokenParts.push(causeTx);
           if (fixTx) spokenParts.push(fixTx);
           if (partsTx) spokenParts.push(partsTx);
+          if (noticedFirstTx) spokenParts.push(noticedFirstTx);
+          if (ruledOutTx) spokenParts.push(ruledOutTx);
+          if (beginnerPitfallTx) spokenParts.push(beginnerPitfallTx);
           const spokenText = spokenParts.join(". ");
 
           let ttsAudioPath: string | null = null;
@@ -224,6 +244,9 @@ export async function POST(req: Request) {
             safetyTx: replyCfg.safetyMessage,
             ttsAudioPath,
             ttsAudioMime,
+            noticedFirstTx,
+            ruledOutTx,
+            beginnerPitfallTx,
           });
         } catch (txErr) {
           console.warn("[ask.translate] failed:", txErr);
@@ -284,6 +307,9 @@ export async function POST(req: Request) {
           symptom: repair.symptom,
           cause: repair.cause,
           fix: repair.fix,
+          noticed_first: repair.noticed_first || null,
+          ruled_out: repair.ruled_out || null,
+          beginner_pitfall: repair.beginner_pitfall || null,
           transcript: repair.transcript,
           audio_url: repair.audio_path ? `/api/repairs/${repair.id}/audio` : null,
         },
@@ -293,6 +319,9 @@ export async function POST(req: Request) {
               cause: cached.cause_tx,
               fix: cached.fix_tx,
               parts: cached.parts_tx,
+              noticed_first: cached.noticed_first_tx || null,
+              ruled_out: cached.ruled_out_tx || null,
+              beginner_pitfall: cached.beginner_pitfall_tx || null,
               safety: cached.safety_tx,
               tts_audio_url: cached.tts_audio_path
                 ? `/api/tts/${cached.id}`

@@ -66,6 +66,9 @@ export interface RepairRecord {
   consent_given: boolean;
   is_sample: boolean;
   created_at: string;
+  noticed_first?: string | null;
+  ruled_out?: string | null;
+  beginner_pitfall?: string | null;
 }
 
 export interface RepairTranslation {
@@ -81,6 +84,9 @@ export interface RepairTranslation {
   tts_audio_path: string | null;
   tts_audio_mime: string | null;
   created_at: string;
+  noticed_first_tx?: string | null;
+  ruled_out_tx?: string | null;
+  beginner_pitfall_tx?: string | null;
 }
 
 export interface OpenFault {

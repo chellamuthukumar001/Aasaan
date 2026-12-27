@@ -15,6 +15,10 @@ import { AppShell } from "@/components/AppShell";
 import { BetaFeedbackBar } from "@/components/BetaFeedbackBar";
 import { ConsentGate } from "@/components/ConsentGate";
 import {
+  ExpertQuestionsStep,
+  type ExpertAnswers,
+} from "@/components/ExpertQuestionsStep";
+import {
   RepairExtractForm,
   type DraftRepairFields,
 } from "@/components/RepairExtractForm";
@@ -31,7 +35,7 @@ import {
 import { clearClipOffline, enqueueOfflineNote } from "@/lib/offline-queue";
 import type { Machine, RepairRecord } from "@/lib/types";
 
-type Step = "consent" | "capture" | "typed" | "review" | "saved";
+type Step = "consent" | "capture" | "typed" | "questions" | "review" | "saved";
 
 function RecordPageInner() {
   const params = useSearchParams();
@@ -140,8 +144,11 @@ function RecordPageInner() {
       transcript: ext?.transcript || paramsObj.transcript,
       audio_path: paramsObj.audioPath,
       audio_mime: paramsObj.audioMime,
+      noticed_first: "",
+      ruled_out: "",
+      beginner_pitfall: "",
     });
-    setStep("review");
+    setStep("questions");
   };
 
   const handleProcessAudio = async () => {
@@ -253,6 +260,9 @@ function RecordPageInner() {
           audio_mime: fields.audio_mime,
           consent_given: true,
           resolve_fault_id: resolveFaultId || null,
+          noticed_first: fields.noticed_first?.trim() || null,
+          ruled_out: fields.ruled_out?.trim() || null,
+          beginner_pitfall: fields.beginner_pitfall?.trim() || null,
         }),
       });
       const data = await res.json();
@@ -500,6 +510,31 @@ function RecordPageInner() {
               </div>
             )}
           </div>
+        )}
+
+        {step === "questions" && draft && (
+          <ExpertQuestionsStep
+            lang={speakLang}
+            initial={{
+              noticed_first: draft.noticed_first,
+              ruled_out: draft.ruled_out,
+              beginner_pitfall: draft.beginner_pitfall,
+            }}
+            onBack={() => setStep("capture")}
+            onComplete={(answers: ExpertAnswers) => {
+              setDraft((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      noticed_first: answers.noticed_first,
+                      ruled_out: answers.ruled_out,
+                      beginner_pitfall: answers.beginner_pitfall,
+                    }
+                  : prev
+              );
+              setStep("review");
+            }}
+          />
         )}
 
         {step === "review" && draft && (

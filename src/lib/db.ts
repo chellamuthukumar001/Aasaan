@@ -552,34 +552,51 @@ export async function createRepair(params: {
   technicianName: string;
   status: RepairStatus;
   consentGiven: boolean;
+  noticedFirst?: string | null;
+  ruledOut?: string | null;
+  beginnerPitfall?: string | null;
 }): Promise<RepairRecord> {
   const recordCode = makeRecordCode();
 
   if (env.isSupabaseConfigured()) {
     const sb = getSupabase();
-    const { data, error } = await sb
+    const baseRow = {
+      record_code: recordCode,
+      workshop_id: params.workshopId,
+      machine_id: params.machineId,
+      symptom: params.symptom,
+      cause: params.cause,
+      fix: params.fix,
+      parts: params.parts,
+      downtime_minutes: params.downtimeMinutes,
+      language: params.language,
+      transcript: params.transcript,
+      audio_path: params.audioPath,
+      audio_mime: params.audioMime,
+      technician_id: params.technicianId,
+      technician_name: params.technicianName,
+      status: params.status,
+      consent_given: params.consentGiven,
+      is_sample: false,
+    };
+    const extRow = {
+      ...baseRow,
+      noticed_first: params.noticedFirst ?? null,
+      ruled_out: params.ruledOut ?? null,
+      beginner_pitfall: params.beginnerPitfall ?? null,
+    };
+    let { data, error } = await sb
       .from("repairs")
-      .insert({
-        record_code: recordCode,
-        workshop_id: params.workshopId,
-        machine_id: params.machineId,
-        symptom: params.symptom,
-        cause: params.cause,
-        fix: params.fix,
-        parts: params.parts,
-        downtime_minutes: params.downtimeMinutes,
-        language: params.language,
-        transcript: params.transcript,
-        audio_path: params.audioPath,
-        audio_mime: params.audioMime,
-        technician_id: params.technicianId,
-        technician_name: params.technicianName,
-        status: params.status,
-        consent_given: params.consentGiven,
-        is_sample: false,
-      })
+      .insert(extRow)
       .select("*")
       .single();
+    if (error && /column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
+      ({ data, error } = await sb
+        .from("repairs")
+        .insert(baseRow)
+        .select("*")
+        .single());
+    }
     if (error) throw new Error(error.message);
     return data as RepairRecord;
   }
@@ -614,6 +631,9 @@ export async function createRepair(params: {
     consent_given: params.consentGiven,
     is_sample: false,
     created_at: new Date().toISOString(),
+    noticed_first: params.noticedFirst ?? null,
+    ruled_out: params.ruledOut ?? null,
+    beginner_pitfall: params.beginnerPitfall ?? null,
   };
   db.repairs.unshift(created);
   writeLocalDb(db);
@@ -772,28 +792,42 @@ export async function upsertCachedTranslation(params: {
   safetyTx: string;
   ttsAudioPath: string | null;
   ttsAudioMime: string | null;
+  noticedFirstTx?: string | null;
+  ruledOutTx?: string | null;
+  beginnerPitfallTx?: string | null;
 }): Promise<RepairTranslation> {
   if (env.isSupabaseConfigured()) {
     const sb = getSupabase();
-    const { data, error } = await sb
+    const baseRow = {
+      workshop_id: params.workshopId,
+      repair_id: params.repairId,
+      target_lang: params.targetLang,
+      symptom_tx: params.symptomTx,
+      cause_tx: params.causeTx,
+      fix_tx: params.fixTx,
+      parts_tx: params.partsTx,
+      safety_tx: params.safetyTx,
+      tts_audio_path: params.ttsAudioPath,
+      tts_audio_mime: params.ttsAudioMime,
+    };
+    const extRow = {
+      ...baseRow,
+      noticed_first_tx: params.noticedFirstTx ?? null,
+      ruled_out_tx: params.ruledOutTx ?? null,
+      beginner_pitfall_tx: params.beginnerPitfallTx ?? null,
+    };
+    let { data, error } = await sb
       .from("repair_translations")
-      .upsert(
-        {
-          workshop_id: params.workshopId,
-          repair_id: params.repairId,
-          target_lang: params.targetLang,
-          symptom_tx: params.symptomTx,
-          cause_tx: params.causeTx,
-          fix_tx: params.fixTx,
-          parts_tx: params.partsTx,
-          safety_tx: params.safetyTx,
-          tts_audio_path: params.ttsAudioPath,
-          tts_audio_mime: params.ttsAudioMime,
-        },
-        { onConflict: "repair_id,target_lang" }
-      )
+      .upsert(extRow, { onConflict: "repair_id,target_lang" })
       .select("*")
       .single();
+    if (error && /column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
+      ({ data, error } = await sb
+        .from("repair_translations")
+        .upsert(baseRow, { onConflict: "repair_id,target_lang" })
+        .select("*")
+        .single());
+    }
     if (error) throw new Error(error.message);
     return data as RepairTranslation;
   }
@@ -821,6 +855,9 @@ export async function upsertCachedTranslation(params: {
     tts_audio_path: params.ttsAudioPath,
     tts_audio_mime: params.ttsAudioMime,
     created_at: new Date().toISOString(),
+    noticed_first_tx: params.noticedFirstTx ?? null,
+    ruled_out_tx: params.ruledOutTx ?? null,
+    beginner_pitfall_tx: params.beginnerPitfallTx ?? null,
   };
   if (existingIdx >= 0) db.repair_translations[existingIdx] = record;
   else db.repair_translations.push(record);

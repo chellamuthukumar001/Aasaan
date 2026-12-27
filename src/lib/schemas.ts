@@ -51,6 +51,9 @@ export const SaveRepairSchema = z.object({
     message: "Voice recording consent is required before saving.",
   }),
   resolve_fault_id: z.string().trim().min(1).nullable().optional(),
+  noticed_first: z.string().trim().max(500).nullable().optional(),
+  ruled_out: z.string().trim().max(500).nullable().optional(),
+  beginner_pitfall: z.string().trim().max(500).nullable().optional(),
 });
 
 export const MatchOutputSchema = z.object({
