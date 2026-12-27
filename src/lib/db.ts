@@ -1438,9 +1438,12 @@ export async function createMatchRejection(params: {
       .select("*")
       .single();
     if (!error && data) return data as MatchRejection;
-    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
-      throw new Error(error.message);
+    if (error && /does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(
+        "Match rejection table is not set up yet. Please run supabase/migration-v3.sql in Supabase SQL Editor."
+      );
     }
+    throw new Error(error?.message || "Failed to save rejection note.");
   }
 
   const db = readLocalDb();
@@ -1481,6 +1484,11 @@ export async function listMatchRejections(params: {
     if (params.status) q = q.eq("status", params.status);
     const { data, error } = await q;
     if (!error && data) return data as MatchRejection[];
+    // On Vercel/serverless read-only filesystems, never fall through to local-db.json.
+    if (error && /does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      return [];
+    }
+    return [];
   }
   const db = readLocalDb();
   return (db.match_rejections || []).filter((r) => {
@@ -1512,9 +1520,13 @@ export async function reviewMatchRejection(params: {
       .select("*")
       .maybeSingle();
     if (!error && data) return data as MatchRejection;
-    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
-      throw new Error(error.message);
+    if (error && /does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(
+        "Match rejection table is not set up yet. Please run supabase/migration-v3.sql in Supabase SQL Editor."
+      );
     }
+    if (error) throw new Error(error.message);
+    return null;
   }
   const db = readLocalDb();
   const hit = (db.match_rejections || []).find(
@@ -1570,9 +1582,12 @@ export async function createMachineChangeAndFlagRepairs(params: {
     if (!error && data) {
       return { change: data as MachineChange, flaggedCount };
     }
-    if (error && !/does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
-      throw new Error(error.message);
+    if (error && /does not exist|PGRST205/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(
+        "Machine changes table is not set up yet. Please run supabase/migration-v3.sql in Supabase SQL Editor."
+      );
     }
+    throw new Error(error?.message || "Failed to log machine change.");
   }
 
   const db = readLocalDb();
@@ -1627,6 +1642,8 @@ export async function listMachineChanges(
         machine_name: nameById.get(c.machine_id) || "Machine",
       }));
     }
+    // On Vercel/serverless read-only filesystems, never fall through to local-db.json.
+    return [];
   }
   const db = readLocalDb();
   const nameById = new Map(
@@ -1656,9 +1673,13 @@ export async function clearRepairNeedsReview(params: {
       .select("*")
       .maybeSingle();
     if (!error && data) return data as RepairRecord;
-    if (error && !/column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
-      throw new Error(error.message);
+    if (error && /column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
+      throw new Error(
+        "Review columns are not set up yet. Please run supabase/migration-v3.sql in Supabase SQL Editor."
+      );
     }
+    if (error) throw new Error(error.message);
+    return null;
   }
   const db = readLocalDb();
   const hit = db.repairs.find(
