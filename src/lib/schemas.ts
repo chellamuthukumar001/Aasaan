@@ -174,3 +174,11 @@ export const CreateMachineChangeSchema = z.object({
   change_type: z.enum(["part", "machine"]),
   summary: z.string().trim().min(3).max(400),
 });
+
+export const UpdateRepairDangerSchema = z.object({
+  is_dangerous: z.boolean(),
+  danger_warning: z.string().trim().max(400).nullable().optional(),
+  danger_contact_name: z.string().trim().max(120).nullable().optional(),
+  danger_contact_phone: z.string().trim().max(40).nullable().optional(),
+  trained_user_ids: z.array(z.string().trim().min(1)).max(100).default([]),
+});

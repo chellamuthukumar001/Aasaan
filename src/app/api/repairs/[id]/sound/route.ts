@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-utils";
 import { requireSession } from "@/lib/auth";
 import { getRepairById } from "@/lib/db";
+import { canAccessFullRepair } from "@/lib/safety";
 import { readAudioObject } from "@/lib/storage";
 
 export async function GET(
@@ -20,6 +21,12 @@ export async function GET(
     }
     if (session.role === "worker" && repair.status !== "approved") {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+    if (!canAccessFullRepair(session, repair)) {
+      return NextResponse.json(
+        { error: "Danger stop: machine sound locked for untrained workers." },
+        { status: 403 }
+      );
     }
 
     const obj = await readAudioObject(repair.sound_audio_path);

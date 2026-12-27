@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-utils";
 import { requireSession } from "@/lib/auth";
-import { getTranslationById } from "@/lib/db";
+import { getRepairById, getTranslationById } from "@/lib/db";
+import { canAccessFullRepair } from "@/lib/safety";
 import { readAudioObject } from "@/lib/storage";
 
 export async function GET(
@@ -16,6 +17,21 @@ export async function GET(
       return NextResponse.json(
         { error: "Translated audio not found." },
         { status: 404 }
+      );
+    }
+
+    // Fail closed: verify parent repair is approved (for workers) and not danger-locked
+    const repair = await getRepairById(session.workshopId, tx.repair_id);
+    if (!repair) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+    if (session.role === "worker" && repair.status !== "approved") {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+    if (!canAccessFullRepair(session, repair)) {
+      return NextResponse.json(
+        { error: "Danger stop: spoken fix audio locked for untrained workers." },
+        { status: 403 }
       );
     }
 

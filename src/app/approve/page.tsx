@@ -32,6 +32,23 @@ function ApprovePageInner() {
   const [repairs, setRepairs] = useState<RepairRecord[]>([]);
   const [faults, setFaults] = useState<OpenFault[]>([]);
   const [rejections, setRejections] = useState<MatchRejection[]>([]);
+  const [workshopUsers, setWorkshopUsers] = useState<
+    Array<{ id: string; name: string; role: string }>
+  >([]);
+  const [dangerEditId, setDangerEditId] = useState<string | null>(null);
+  const [dangerDraft, setDangerDraft] = useState<{
+    is_dangerous: boolean;
+    danger_warning: string;
+    danger_contact_name: string;
+    danger_contact_phone: string;
+    trained_user_ids: string[];
+  }>({
+    is_dangerous: false,
+    danger_warning: "",
+    danger_contact_name: "",
+    danger_contact_phone: "",
+    trained_user_ids: [],
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -62,8 +79,9 @@ function ApprovePageInner() {
       fetch("/api/repairs"),
       fetch("/api/faults"),
       fetch("/api/ask/feedback"),
+      user.role === "owner" ? fetch("/api/users") : Promise.resolve(null),
     ])
-      .then(async ([rRes, fRes, rejRes]) => {
+      .then(async ([rRes, fRes, rejRes, uRes]) => {
         if (cancelled) return;
         if (rRes.ok) {
           const d = await rRes.json();
@@ -76,6 +94,10 @@ function ApprovePageInner() {
         if (rejRes.ok) {
           const d = await rejRes.json();
           if (!cancelled) setRejections(d.rejections || []);
+        }
+        if (uRes && uRes.ok) {
+          const d = await uRes.json();
+          if (!cancelled) setWorkshopUsers(d.users || []);
         }
       })
       .catch(() => {});
@@ -104,6 +126,51 @@ function ApprovePageInner() {
           status === "approved"
             ? "Note approved — Prism will now factor this into matching."
             : "Note dismissed — ignored during matching."
+        );
+        await loadData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openDangerEditor = (r: RepairRecord) => {
+    setDangerEditId(r.id);
+    setDangerDraft({
+      is_dangerous: Boolean(r.is_dangerous),
+      danger_warning: r.danger_warning || "",
+      danger_contact_name: r.danger_contact_name || "",
+      danger_contact_phone: r.danger_contact_phone || "",
+      trained_user_ids: Array.isArray(r.trained_user_ids)
+        ? r.trained_user_ids
+        : [],
+    });
+  };
+
+  const handleSaveDanger = async (id: string) => {
+    setBusyId(id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/repairs/${id}/danger`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          is_dangerous: dangerDraft.is_dangerous,
+          danger_warning: dangerDraft.danger_warning.trim() || null,
+          danger_contact_name: dangerDraft.danger_contact_name.trim() || null,
+          danger_contact_phone: dangerDraft.danger_contact_phone.trim() || null,
+          trained_user_ids: dangerDraft.trained_user_ids,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice(data.error || "Could not update danger stop settings.");
+      } else {
+        setDangerEditId(null);
+        setNotice(
+          dangerDraft.is_dangerous
+            ? "Danger Stop enabled — untrained workers will see only the warning and contact."
+            : "Danger Stop turned off for this repair."
         );
         await loadData();
       }
@@ -372,6 +439,12 @@ function ApprovePageInner() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {r.is_dangerous && (
+                        <span className="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-900">
+                          <ShieldAlert className="h-3 w-3" />
+                          Danger Stop
+                        </span>
+                      )}
                       {r.needs_review && (
                         <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
                           <AlertTriangle className="h-3 w-3" />
@@ -512,14 +585,137 @@ function ApprovePageInner() {
                     </div>
                   )}
                   {user.role === "owner" && r.status === "approved" && (
-                    <button
-                      type="button"
-                      disabled={busyId === r.id}
-                      onClick={() => handleDecision(r.id, "rejected")}
-                      className="w-full rounded-xl border border-slate-200 py-2 text-[11px] font-bold text-slate-500 hover:bg-red-50 hover:text-red-700"
-                    >
-                      Revoke Approval
-                    </button>
+                    <div className="space-y-2 pt-1">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dangerEditId === r.id
+                              ? setDangerEditId(null)
+                              : openDangerEditor(r)
+                          }
+                          className={`min-h-[44px] rounded-xl border text-xs font-bold ${
+                            r.is_dangerous
+                              ? "border-red-300 bg-red-50 text-red-800"
+                              : "border-slate-200 bg-white text-[#1B1C4B]"
+                          }`}
+                        >
+                          {r.is_dangerous ? "Edit Danger Stop" : "Danger Stop"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === r.id}
+                          onClick={() => handleDecision(r.id, "rejected")}
+                          className="min-h-[44px] rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                          Revoke Approval
+                        </button>
+                      </div>
+
+                      {dangerEditId === r.id && (
+                        <div className="space-y-2.5 rounded-xl border border-red-200 bg-red-50/60 p-3">
+                          <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-extrabold text-red-950">
+                            <input
+                              type="checkbox"
+                              checked={dangerDraft.is_dangerous}
+                              onChange={(e) =>
+                                setDangerDraft((d) => ({
+                                  ...d,
+                                  is_dangerous: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 accent-red-700"
+                            />
+                            Lock this fix for untrained workers (Danger Stop)
+                          </label>
+                          <input
+                            type="text"
+                            value={dangerDraft.danger_warning}
+                            onChange={(e) =>
+                              setDangerDraft((d) => ({
+                                ...d,
+                                danger_warning: e.target.value,
+                              }))
+                            }
+                            placeholder="Warning shown to untrained workers"
+                            className="min-h-[44px] w-full rounded-lg border border-red-200 bg-white px-3 text-xs text-slate-900"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={dangerDraft.danger_contact_name}
+                              onChange={(e) =>
+                                setDangerDraft((d) => ({
+                                  ...d,
+                                  danger_contact_name: e.target.value,
+                                }))
+                              }
+                              placeholder="Who to call (name)"
+                              className="min-h-[44px] w-full rounded-lg border border-red-200 bg-white px-3 text-xs text-slate-900"
+                            />
+                            <input
+                              type="tel"
+                              value={dangerDraft.danger_contact_phone}
+                              onChange={(e) =>
+                                setDangerDraft((d) => ({
+                                  ...d,
+                                  danger_contact_phone: e.target.value,
+                                }))
+                              }
+                              placeholder="Phone number"
+                              className="min-h-[44px] w-full rounded-lg border border-red-200 bg-white px-3 text-xs text-slate-900"
+                            />
+                          </div>
+                          {workshopUsers.filter((u) => u.role === "worker")
+                            .length > 0 && (
+                            <div className="space-y-1">
+                              <div className="text-[11px] font-bold text-slate-700">
+                                Trained workers allowed to view steps:
+                              </div>
+                              {workshopUsers
+                                .filter((u) => u.role === "worker")
+                                .map((u) => {
+                                  const checked =
+                                    dangerDraft.trained_user_ids.includes(u.id);
+                                  return (
+                                    <label
+                                      key={u.id}
+                                      className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-slate-800"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setDangerDraft((d) => ({
+                                            ...d,
+                                            trained_user_ids: checked
+                                              ? d.trained_user_ids.filter(
+                                                  (id) => id !== u.id
+                                                )
+                                              : [...d.trained_user_ids, u.id],
+                                          }))
+                                        }
+                                        className="h-4 w-4 accent-[#1B1C4B]"
+                                      />
+                                      {u.name}
+                                    </label>
+                                  );
+                                })}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyId === r.id}
+                            onClick={() => handleSaveDanger(r.id)}
+                            className="min-h-[44px] w-full rounded-xl bg-red-700 text-xs font-extrabold text-white disabled:opacity-60"
+                          >
+                            {busyId === r.id
+                              ? "Saving…"
+                              : "Save Danger Stop Settings"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               ))

@@ -57,3 +57,11 @@ create table if not exists public.machine_changes (
 
 create index if not exists idx_machine_changes_workshop on public.machine_changes (workshop_id, machine_id, created_at desc);
 alter table public.machine_changes enable row level security;
+
+-- Feature 6: Danger stop (server-enforced safety lockout for untrained workers)
+alter table public.repairs
+  add column if not exists is_dangerous boolean not null default false,
+  add column if not exists danger_warning text,
+  add column if not exists danger_contact_name text,
+  add column if not exists danger_contact_phone text,
+  add column if not exists trained_user_ids text[] not null default '{}';

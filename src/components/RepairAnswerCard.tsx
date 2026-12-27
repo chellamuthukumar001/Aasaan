@@ -8,6 +8,8 @@ import {
   ChevronUp,
   Clock,
   Languages,
+  Phone,
+  ShieldAlert,
   ThumbsDown,
   ThumbsUp,
   Volume2,
@@ -31,6 +33,11 @@ export interface AskMatchCardData {
   is_sample: boolean;
   needs_review?: boolean;
   review_reason?: string | null;
+  is_dangerous?: boolean;
+  danger_blocked?: boolean;
+  danger_warning?: string | null;
+  danger_contact_name?: string | null;
+  danger_contact_phone?: string | null;
   original: {
     symptom: string | null;
     cause: string | null;
@@ -128,6 +135,56 @@ export function RepairAnswerCard({
   const displayParts = rawParts
     ? rawParts.replace(/`/g, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim()
     : null;
+
+  if (match.danger_blocked) {
+    const contactName =
+      match.danger_contact_name || match.technician_name || "Senior Technician";
+    const contactPhone = match.danger_contact_phone || null;
+    return (
+      <article className="overflow-hidden rounded-2xl border-2 border-red-600 bg-red-50">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-red-700 px-4 py-3 text-white">
+          <span className="inline-flex items-center gap-2 text-sm font-black tracking-wide uppercase">
+            <ShieldAlert className="h-5 w-5 shrink-0" />
+            Danger Stop
+          </span>
+          <span className="rounded-lg bg-white/20 px-2.5 py-0.5 text-xs font-extrabold">
+            {match.record_code}
+          </span>
+        </div>
+        <div className="space-y-4 p-4">
+          <p className="text-base font-extrabold leading-relaxed text-red-950">
+            {match.danger_warning ||
+              "This repair is marked high-risk. Do not attempt without training."}
+          </p>
+          <div className="rounded-xl border border-red-200 bg-white p-3.5">
+            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Call authorised person
+            </div>
+            <div className="mt-1 text-base font-extrabold text-[#1B1C4B]">
+              {contactName}
+            </div>
+            {contactPhone ? (
+              <a
+                href={`tel:${contactPhone.replace(/[^+\d]/g, "")}`}
+                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-extrabold text-white"
+              >
+                <Phone className="h-4 w-4" />
+                Call {contactPhone}
+              </a>
+            ) : (
+              <div className="mt-1 text-xs font-semibold text-slate-600">
+                Contact your workshop owner or senior technician immediately.
+              </div>
+            )}
+          </div>
+          <p className="text-xs font-semibold text-red-900">
+            Steps, audio, and translations for this fix are locked for untrained
+            workers.
+          </p>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

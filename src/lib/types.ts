@@ -73,6 +73,11 @@ export interface RepairRecord {
   sound_audio_mime?: string | null;
   needs_review?: boolean;
   review_reason?: string | null;
+  is_dangerous?: boolean;
+  danger_warning?: string | null;
+  danger_contact_name?: string | null;
+  danger_contact_phone?: string | null;
+  trained_user_ids?: string[];
 }
 
 export interface RepairTranslation {

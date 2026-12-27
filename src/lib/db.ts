@@ -1671,4 +1671,56 @@ export async function clearRepairNeedsReview(params: {
   return hit;
 }
 
+// ---------------------------------------------------------------------------
+// Feature 6: Danger Stop (fail CLOSED — never silently drop safety columns)
+// ---------------------------------------------------------------------------
+export async function updateRepairDangerSettings(params: {
+  workshopId: string;
+  repairId: string;
+  isDangerous: boolean;
+  dangerWarning: string | null;
+  dangerContactName: string | null;
+  dangerContactPhone: string | null;
+  trainedUserIds: string[];
+}): Promise<RepairRecord | null> {
+  if (env.isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from("repairs")
+      .update({
+        is_dangerous: params.isDangerous,
+        danger_warning: params.dangerWarning,
+        danger_contact_name: params.dangerContactName,
+        danger_contact_phone: params.dangerContactPhone,
+        trained_user_ids: params.trainedUserIds,
+      })
+      .eq("workshop_id", params.workshopId)
+      .eq("id", params.repairId)
+      .select("*")
+      .maybeSingle();
+    if (error) {
+      if (/column .* does not exist|PGRST204/i.test(error.message + " " + (error.code || ""))) {
+        throw new Error(
+          "Danger stop database columns are not applied yet. Please run supabase/migration-v3.sql in Supabase SQL Editor first."
+        );
+      }
+      throw new Error(error.message);
+    }
+    return (data as RepairRecord) || null;
+  }
+
+  const db = readLocalDb();
+  const hit = db.repairs.find(
+    (r) => r.workshop_id === params.workshopId && r.id === params.repairId
+  );
+  if (!hit) return null;
+  hit.is_dangerous = params.isDangerous;
+  hit.danger_warning = params.dangerWarning;
+  hit.danger_contact_name = params.dangerContactName;
+  hit.danger_contact_phone = params.dangerContactPhone;
+  hit.trained_user_ids = params.trainedUserIds;
+  writeLocalDb(db);
+  return hit;
+}
+
 export type { UserRole };

@@ -8,6 +8,7 @@ import {
   resolveOpenFault,
 } from "@/lib/db";
 import { env } from "@/lib/env";
+import { sanitizeRepairForUser } from "@/lib/safety";
 import { RepairStatusSchema, SaveRepairSchema } from "@/lib/schemas";
 
 export async function GET(req: Request) {
@@ -38,7 +39,8 @@ export async function GET(req: Request) {
       status,
     });
 
-    return NextResponse.json({ repairs });
+    const safeRepairs = repairs.map((r) => sanitizeRepairForUser(session, r));
+    return NextResponse.json({ repairs: safeRepairs });
   } catch (err) {
     return handleApiError(err);
   }

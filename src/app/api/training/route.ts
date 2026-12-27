@@ -8,6 +8,7 @@ import {
   listTrainingAttempts,
 } from "@/lib/db";
 import { SAFETY_BANNER_TEXT } from "@/lib/languages";
+import { canAccessFullRepair } from "@/lib/safety";
 import { evaluateTrainingAnswer } from "@/lib/sarvam";
 import { TrainingEvaluateSchema } from "@/lib/schemas";
 import { logSarvamTelemetry } from "@/lib/telemetry";
@@ -20,8 +21,10 @@ export async function GET() {
       listTrainingAttempts(session.workshopId, 20),
     ]);
 
-    // Expose only the problem prompt initially so workers genuinely practice!
-    const scenarios = approvedRepairs.map((r) => ({
+    // Exclude danger-locked repairs from training scenarios for untrained workers
+    const scenarios = approvedRepairs
+      .filter((r) => canAccessFullRepair(session, r))
+      .map((r) => ({
       repair_id: r.id,
       record_code: r.record_code,
       machine_id: r.machine_id,
@@ -55,6 +58,12 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "Training scenario not found in your workshop." },
         { status: 404 }
+      );
+    }
+    if (!canAccessFullRepair(session, repair)) {
+      return NextResponse.json(
+        { error: "Danger stop: this high-risk repair is locked for untrained workers." },
+        { status: 403 }
       );
     }
 

@@ -17,6 +17,11 @@ import {
   SAFETY_BANNER_TEXT,
   type LangCode,
 } from "@/lib/languages";
+import {
+  canAccessFullRepair,
+  getDangerContactName,
+  getDangerWarning,
+} from "@/lib/safety";
 import { LangCodeSchema } from "@/lib/schemas";
 import { synthesizeWithBulbul } from "@/lib/sarvam/bulbul";
 import { scoreRepairsWithPrism } from "@/lib/sarvam/prism";
@@ -163,6 +168,50 @@ export async function POST(req: Request) {
     for (const m of prismResult.matches.slice(0, 3)) {
       const repair = repairByCode.get(m.record_id);
       if (!repair) continue;
+
+      // SERVER-ENFORCED DANGER STOP:
+      // Untrained workers MUST receive only the warning and who to call —
+      // NEVER steps, cause, symptom, expert notes, original/sound audio, or translations/TTS.
+      if (!canAccessFullRepair(session, repair)) {
+        enriched.push({
+          repair_id: repair.id,
+          record_code: repair.record_code,
+          confidence: m.confidence,
+          match_probability: m.probability,
+          reason: "",
+          source_language: repair.language,
+          reply_language: replyLang,
+          technician_name: getDangerContactName(repair),
+          downtime_minutes: null,
+          parts: [],
+          created_at: repair.created_at,
+          is_sample: repair.is_sample,
+          needs_review: false,
+          review_reason: null,
+          is_dangerous: true,
+          danger_blocked: true,
+          danger_warning: getDangerWarning(repair),
+          danger_contact_name: getDangerContactName(repair),
+          danger_contact_phone: repair.danger_contact_phone?.trim() || null,
+          original: {
+            symptom: null,
+            cause: null,
+            fix: null,
+            noticed_first: null,
+            ruled_out: null,
+            beginner_pitfall: null,
+            transcript: "",
+            audio_url: null,
+            sound_audio_url: null,
+          },
+          translated: null,
+          translation_failed: false,
+          tts_failed: false,
+          match_request_id: prismResult.requestId,
+          match_model: prismResult.model,
+        });
+        continue;
+      }
 
       const sourceLang = isValidLang(repair.language) ? repair.language : "ta-IN";
       const preserveTerms = [machine.name, machine.qr_id, ...repair.parts];
