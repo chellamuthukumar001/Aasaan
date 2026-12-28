@@ -85,8 +85,41 @@ On Indian factory floors, decades of troubleshooting wisdom live inside a few se
 | **Offline Recording Queue** | Multi-clip IndexedDB queue: tap **Save Offline** without Wi-Fi/mobile signal, then process notes one by one or **Process All** when back online |
 | **Downtime Cost Estimator** | Estimates money lost per machine from recorded downtime minutes and the owner's editable **`₹/hr` hourly rate** |
 | **Training Mode** | New workers practise with real approved past faults — speak or type what they would check *first* — and get grounded **Sarvam-105B** scoring, safety-lockout checks, and the approved fix reveal |
-| **Closed-Loop Escalation** | Unknown faults can be flagged as **Open Faults** in one tap; when a technician records the fix later, the fault resolves automatically |
-| **Printable QR Stickers** | `/machines` generates branded `@media print` QR stickers deep-linking straight to `/ask?m=<qr_id>` |
+| **Closed-Loop Escalation** | Unknown faults can be flagged as **Open Faults** with SLA hours/severity/assignee tracking; when a technician records the fix later, the fault resolves automatically |
+| **Printable QR Stickers & Scanner** | `/machines` generates branded `@media print` QR stickers; `/ask` includes an in-app camera **Scan** modal (`BarcodeDetector` + manual fallback) |
+| **Expert's Three Questions** | After extraction, technicians can answer *"What did you notice first?"*, *"What did you rule out?"*, and *"What might a beginner get wrong?"* by voice or text (all skippable, approved, translated & spoken) |
+| **Not This One Feedback** | Workers can reject a matched fix with a reason; notes stay `pending` until the owner approves them before influencing future Sarvam Prism matching |
+| **Sound Fingerprint (Playback Only)** | Attach an optional short machine recording to a repair for human comparison only — zero AI diagnosis from sound |
+| **Retirement Mode (`/retire`)** | Guided machine-by-machine voice interview with senior technicians saving every entry as a `pending` draft for owner review |
+| **Fading Knowledge Alert (`/changes`)** | When the owner logs a part or machine change, older approved repairs on that machine are flagged (`Needs review`) until a technician confirms they still apply |
+| **Danger Stop (Server-Enforced)** | Owners mark high-risk repairs and choose trained workers; untrained workers receive *only* the warning and who to call — steps, media, audio, and translations are blocked server-side (fails closed) |
+
+### Production SaaS Features (P0 · P1 · P2)
+
+| Tier | Feature | Screen / Route | Notes |
+| :---: | :--- | :--- | :--- |
+| **P0** | **Repair Photos & Short Videos** | `/record`, `POST /api/repairs/media`, `GET /api/repairs/[id]/media/[idx]` | Up to 5 JPG/PNG/WebP/MP4/WebM attachments (≤10 MB), tenant-scoped & Danger Stop locked |
+| **P0** | **WhatsApp Business Webhook** | `GET/POST /api/whatsapp/webhook` | Meta verify challenge + `X-Hub-Signature-256` HMAC; returns `503` until `WHATSAPP_*` vars are set |
+| **P0** | **Monday Owner Digest + Cron** | `/settings`, `GET/POST /api/digest`, `vercel.json` | Weekly summary (fixes, ₹ downtime, repeat faults, low stock, expert gaps); WhatsApp/Resend or `wa.me` share |
+| **P0** | **Rate-Limited Auth & Audit Log** | `/audit`, `POST /api/auth/login`, `GET /api/audit` | Login throttling, deactivated-staff block, and immutable workshop audit trail |
+| **P0** | **ISO / Shift-Handover PDF & CSV** | `/report`, `GET /api/report` | Printable A4 maintenance logbook with sign-off lines + CSV/JSON download |
+| **P0** | **Preventive Maintenance (PM)** | `/pm`, `GET/POST /api/pm`, `PATCH /api/pm/[id]` | Recurring checkup reminders, overdue flags, pause/resume & roll-forward completion |
+| **P1** | **ROI & MTTR Calculator** | `computeRoiMetrics()`, `/settings` | Compares current MTTR against configurable `baseline_mttr_minutes` & estimates ₹ saved |
+| **P1** | **Spare-Part Reorder Alerts** | `GET /api/parts/reorder` | Flags low/out-of-stock parts and builds a prefilled `wa.me` supplier order message |
+| **P1** | **Safety Certificates & Expiry** | `/certs`, `GET/POST /api/certs`, `PATCH /api/certs/[id]` | Issue time-limited machine certs (≥70% pass), revoke/restore, enforce expiry against Danger Stop |
+| **P1** | **In-App QR Camera Scanner** | `QrScannerModal.tsx` (`/ask`) | Live camera scan (`BarcodeDetector`) with manual/paste QR fallback |
+| **P1** | **Hands-Free Glove & Voice Cmd** | `HandsFreeControls.tsx` (`RepairAnswerCard`) | 48px `Play`, `Slow 0.75×`, `Stop`, and Web Speech API voice commands |
+| **P1** | **Repair Edit & Version History** | `PATCH /api/repairs/[id]`, `GET /api/repairs/[id]/versions` | Snapshots prior version before edits; non-owner edits to approved fixes return to `pending` |
+| **P1** | **Low-Bitrate Audio Helper** | `src/lib/audio-compress.ts` | 16–32 kbps Opus bitrate guidance & file-size estimation for weak 2G/3G networks |
+| **P1** | **23-Language UI Dictionary** | `src/lib/i18n-ui.ts` | Native core labels, safety warnings, and no-fix messages for all 23 Indian languages |
+| **P2** | **Multi-Plant Fleet Rollup** | `/fleet`, `GET/POST /api/fleet` | Owner-linked plant groups comparing approved fixes and downtime across workshops |
+| **P2** | **White-Label OEM Branding** | `/settings`, `PATCH /api/settings` | Custom brand name, hex primary/accent colors, and logo URL |
+| **P2** | **Machine Starter Knowledge Packs** | `/packs`, `GET/POST /api/packs` | Curated ELGi, Jyoti, and Kirloskar checklists imported strictly as `pending` drafts |
+| **P2** | **ERP / Tally / Zoho Webhooks** | `/settings`, `GET/POST /api/integrations` | HMAC-SHA256 signed outbound webhooks with test ping & delivery logs |
+| **P2** | **Razorpay Billing & API Quota** | `/settings`, `GET /api/billing`, `POST /api/billing/checkout` | Starter/Growth/OEM plans + monthly usage metering (`503` until `RAZORPAY_*` set) |
+| **P2** | **Ticket SLA Tracking** | `PATCH /api/faults/[id]` | Assign technician, severity (`low`–`critical`), SLA hours, and resolution notes |
+| **P2** | **Role-Based Staff Admin Panel** | `/admin`, `POST /api/users`, `PATCH /api/users/[id]` | Add staff, assign shifts/languages, reset PINs, deactivate/reactivate (no `pin_hash` leaked) |
+| **P2** | **Monitoring, Backups & CI** | `monitoring.ts`, `GET /api/backup`, `.github/workflows/ci.yml` | Optional Sentry error reporting, full JSON workshop backup, and GitHub Actions CI |
 
 ---
 
@@ -215,8 +248,10 @@ npm run dev                  # Open http://localhost:3000
 1. Create a Supabase project and open **SQL Editor → New query**.
 2. Run [`supabase/schema.sql`](supabase/schema.sql) (creates core tables, RLS policies, and private `aasaan-media` storage bucket).
 3. Run [`supabase/migration-v2.sql`](supabase/migration-v2.sql) (adds `workshop_settings`, `spare_parts`, and `training_attempts` with RLS).
-4. Run [`supabase/seed.sql`](supabase/seed.sql) for the clearly labelled `SAMPLE DATA` workshops (`SHK01` and `VNK02`).
-5. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never use the `anon` key on the server).
+4. Run [`supabase/migration-v3.sql`](supabase/migration-v3.sql) (adds Expert's 3 questions, `match_rejections`, `sound_audio_path`, `machine_changes`, and Danger Stop columns).
+5. Run [`supabase/migration-v4.sql`](supabase/migration-v4.sql) (adds repair media, version history, `audit_logs`, `pm_schedules`, `training_certs`, `webhook_deliveries`, `billing_records`, `api_usage_monthly`, and multi-plant fleet tables with RLS).
+6. Run [`supabase/seed.sql`](supabase/seed.sql) for the clearly labelled `SAMPLE DATA` workshops (`SHK01` and `VNK02`).
+7. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (never use the `anon` key on the server).
 
 </details>
 
@@ -234,16 +269,33 @@ npm run dev                  # Open http://localhost:3000
 - `/logbook` — **Document AI** paper logbook photo/PDF scanner saving editable drafts strictly as `pending`
 - `/offline` — Multi-clip IndexedDB offline recording queue with one-tap **Process All**
 - `/machines` — Branded machine list + print-ready QR stickers (+ owner Add Machine form)
-- `/approve` — Owner approval queue (Pending / Live / Rejected / Open Faults) + Workshop Impact strip
-- `/beta` — Sarvam Beta Lab (telemetry, Saaras v4 A/B probe, ratings, `.md`/`.json` export)
+- `/approve` — Owner approval queue (Pending / Live / Rejected / Open Faults / Not this), Fading Knowledge `Mark Still Valid`, and **Danger Stop** controls
+- `/retire` — Guided machine-by-machine voice interview saving `pending` drafts
+- `/changes` — Log part/machine changes to flag older repairs for technician review
+- `/pm` — Preventive maintenance schedules, overdue alerts, pause/resume & completion
+- `/report` — Printable ISO / shift-handover PDF maintenance report + CSV export
+- `/certs` — Machine safety certificates & Danger Stop expiry management
+- `/packs` — Opt-in machine-model starter knowledge packs (imported as `pending`)
+- `/admin` — Role-based staff management (add staff, shifts, languages, deactivate/reactivate)
+- `/audit` — Immutable searchable workshop audit log (owner only)
+- `/fleet` — Multi-plant owner rollup across linked workshops
+- `/settings` — White-label branding, Monday Digest & WhatsApp share, ERP/Tally webhooks, Razorpay billing/quota, and JSON backup download
+- `/beta` — Server-authorised Sarvam Beta Lab (telemetry, Saaras v4 A/B probe, ratings, `.md`/`.json` export)
 
 **API Routes**
 - `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me`
-- `GET/POST /api/machines` · `GET/POST /api/faults` · `GET /api/health`
-- `POST /api/repairs/transcribe` · `POST /api/repairs/extract` · `GET/POST /api/repairs`
-- `PATCH /api/repairs/[id]/status` · `GET /api/repairs/[id]/audio`
-- `POST /api/ask` · `GET /api/tts/[translationId]`
-- `GET /api/insights` · `GET/PATCH /api/settings` · `GET/PUT /api/parts` · `GET/POST /api/training`
+- `GET/POST /api/users` · `PATCH /api/users/[id]` · `GET /api/audit` · `GET /api/backup`
+- `GET/POST /api/machines` · `GET/POST /api/faults` · `PATCH /api/faults/[id]` · `GET /api/health`
+- `POST /api/repairs/transcribe` · `POST /api/repairs/extract` · `GET/POST /api/repairs` · `PATCH /api/repairs/[id]`
+- `PATCH /api/repairs/[id]/status` · `PATCH /api/repairs/[id]/review` · `PATCH /api/repairs/[id]/danger` · `GET /api/repairs/[id]/versions`
+- `GET /api/repairs/[id]/audio` · `POST /api/repairs/sound` · `GET /api/repairs/[id]/sound`
+- `POST /api/repairs/media` · `GET /api/repairs/[id]/media/[idx]`
+- `POST /api/ask` · `GET/POST /api/ask/feedback` · `PATCH /api/ask/feedback/[id]` · `GET /api/tts/[translationId]`
+- `GET /api/insights` · `GET/PATCH /api/settings` · `GET/PUT /api/parts` · `GET /api/parts/reorder`
+- `GET/POST /api/training` · `GET/POST /api/certs` · `PATCH /api/certs/[id]`
+- `GET/POST /api/changes` · `GET/POST /api/pm` · `PATCH /api/pm/[id]` · `GET /api/report`
+- `GET/POST /api/digest` · `GET/POST /api/whatsapp/webhook` · `GET/POST /api/integrations`
+- `GET /api/billing` · `POST /api/billing/checkout` · `GET/POST /api/fleet` · `GET/POST /api/packs`
 - `POST /api/logbook/scan` · `GET /api/logbook/[jobId]` · `POST /api/logbook/save`
 - `GET/POST /api/voice-agent/call` · `POST /api/voice-agent/webhook`
 - `POST /api/studio/dub` · `GET /api/studio/dub/[jobId]`
@@ -259,6 +311,8 @@ npm run dev                  # Open http://localhost:3000
 npx eslint src scripts
 npx tsc --noEmit
 node --env-file=.env.local --import tsx scripts/smoke-test.ts
+node --import tsx scripts/safety-permissions.test.ts
+node --import tsx scripts/v4-features.test.ts
 npm run build
 ```
 
