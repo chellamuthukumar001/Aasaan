@@ -58,6 +58,18 @@ export const SaveRepairSchema = z.object({
   sound_audio_mime: z.string().trim().max(100).nullable().optional(),
   /** When true (e.g. Retirement Mode / guided interview), always save as `pending` draft even for owners. */
   force_pending: z.boolean().optional(),
+  media_items: z
+    .array(
+      z.object({
+        path: z.string().trim().min(1).max(300),
+        mime: z.string().trim().min(1).max(100),
+        kind: z.enum(["photo", "video"]),
+        caption: z.string().trim().max(200).nullable().optional(),
+        uploaded_at: z.string().trim().min(1),
+      })
+    )
+    .max(5)
+    .optional(),
 });
 
 export const MatchOutputSchema = z.object({
@@ -131,6 +143,24 @@ export const BetaFeedbackSchema = z.object({
 export const UpdateWorkshopSettingsSchema = z.object({
   downtime_rate_per_hour: z.number().finite().min(0).max(1000000),
   currency_symbol: z.string().trim().min(1).max(4).default("₹"),
+  brand_name: z.string().trim().max(80).nullable().optional(),
+  brand_primary_color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/)
+    .nullable()
+    .optional(),
+  brand_accent_color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/)
+    .nullable()
+    .optional(),
+  brand_logo_url: z.string().trim().max(400).nullable().optional(),
+  digest_recipient: z.string().trim().max(160).nullable().optional(),
+  webhook_url: z.string().trim().url().max(400).nullable().optional().or(z.literal("")),
+  webhook_secret: z.string().trim().max(160).nullable().optional(),
+  baseline_mttr_minutes: z.number().int().min(5).max(1440).optional(),
 });
 
 export const UpsertSparePartSchema = z.object({
@@ -181,4 +211,64 @@ export const UpdateRepairDangerSchema = z.object({
   danger_contact_name: z.string().trim().max(120).nullable().optional(),
   danger_contact_phone: z.string().trim().max(40).nullable().optional(),
   trained_user_ids: z.array(z.string().trim().min(1)).max(100).default([]),
+});
+
+export const EditRepairSchema = z.object({
+  symptom: z.string().trim().max(500).nullable().optional(),
+  cause: z.string().trim().max(500).nullable().optional(),
+  fix: z.string().trim().max(1000).nullable().optional(),
+  parts: z.array(z.string().trim().min(1).max(120)).max(25).optional(),
+  downtime_minutes: z.number().int().nonnegative().max(10080).nullable().optional(),
+  noticed_first: z.string().trim().max(500).nullable().optional(),
+  ruled_out: z.string().trim().max(500).nullable().optional(),
+  beginner_pitfall: z.string().trim().max(500).nullable().optional(),
+  change_note: z.string().trim().max(300).nullable().optional(),
+});
+
+export const CreateStaffUserSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  role: UserRoleSchema,
+  pin: z.string().trim().regex(/^\d{4,6}$/, "PIN must be 4–6 digits."),
+  preferred_lang: LangCodeSchema.default("en-IN"),
+  phone: z.string().trim().max(24).nullable().optional(),
+  shift: z.string().trim().max(40).default("General"),
+});
+
+export const UpdateStaffUserSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  role: UserRoleSchema.optional(),
+  pin: z.string().trim().regex(/^\d{4,6}$/).optional(),
+  preferred_lang: LangCodeSchema.optional(),
+  phone: z.string().trim().max(24).nullable().optional(),
+  shift: z.string().trim().max(40).optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const CreatePmScheduleSchema = z.object({
+  machine_id: z.string().min(1),
+  title: z.string().trim().min(3).max(160),
+  interval_days: z.number().int().min(1).max(365).default(30),
+  source_fault: z.string().trim().max(200).nullable().optional(),
+  assigned_to: z.string().trim().max(80).nullable().optional(),
+});
+
+export const UpdatePmScheduleSchema = z.object({
+  action: z.enum(["complete", "pause", "resume"]),
+});
+
+export const IssueCertSchema = z.object({
+  user_id: z.string().min(1),
+  machine_id: z.string().min(1),
+  repair_id: z.string().nullable().optional(),
+  score: z.number().int().min(0).max(100),
+  validity_days: z.number().int().min(1).max(730).default(180),
+});
+
+export const UpdateFaultSlaSchema = z.object({
+  assigned_to: z.string().nullable().optional(),
+  assigned_name: z.string().trim().max(80).nullable().optional(),
+  severity: z.enum(["low", "medium", "high", "critical"]).optional(),
+  sla_hours: z.number().int().min(1).max(168).optional(),
+  resolution_note: z.string().trim().max(300).nullable().optional(),
+  status: z.enum(["open", "resolved"]).optional(),
 });

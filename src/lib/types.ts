@@ -19,6 +19,11 @@ export interface UserRecord {
   preferred_lang: LangCode;
   is_sample: boolean;
   created_at: string;
+  phone?: string | null;
+  shift?: string | null;
+  is_active?: boolean;
+  failed_attempts?: number;
+  locked_until?: string | null;
 }
 
 export interface SessionUser {
@@ -41,6 +46,14 @@ export interface Machine {
   qr_id: string;
   is_sample: boolean;
   created_at: string;
+}
+
+export interface RepairMediaItem {
+  path: string;
+  mime: string;
+  kind: "photo" | "video";
+  caption?: string | null;
+  uploaded_at: string;
 }
 
 export interface RepairRecord {
@@ -79,6 +92,9 @@ export interface RepairRecord {
   danger_contact_name?: string | null;
   danger_contact_phone?: string | null;
   trained_user_ids?: string[];
+  media_items?: RepairMediaItem[];
+  version?: number;
+  updated_at?: string;
 }
 
 export interface RepairTranslation {
@@ -111,6 +127,11 @@ export interface OpenFault {
   status: "open" | "resolved";
   resolved_repair_id: string | null;
   created_at: string;
+  assigned_to?: string | null;
+  assigned_name?: string | null;
+  severity?: "low" | "medium" | "high" | "critical";
+  sla_due_at?: string | null;
+  resolution_note?: string | null;
 }
 
 export type TelemetryCapability =
@@ -166,6 +187,17 @@ export interface WorkshopSettings {
   downtime_rate_per_hour: number;
   currency_symbol: string;
   updated_at: string;
+  brand_name?: string | null;
+  brand_primary_color?: string | null;
+  brand_accent_color?: string | null;
+  brand_logo_url?: string | null;
+  plan_tier?: "starter" | "growth" | "oem";
+  max_machines?: number;
+  monthly_api_quota?: number;
+  digest_recipient?: string | null;
+  webhook_url?: string | null;
+  webhook_secret?: string | null;
+  baseline_mttr_minutes?: number;
 }
 
 export interface SparePartRecord {
@@ -259,4 +291,106 @@ export interface MachineChange {
   creator_name: string;
   flagged_count: number;
   created_at: string;
+}
+
+export interface RepairVersionRecord {
+  id: string;
+  workshop_id: string;
+  repair_id: string;
+  version: number;
+  symptom: string | null;
+  cause: string | null;
+  fix: string | null;
+  parts: string[];
+  downtime_minutes: number | null;
+  noticed_first: string | null;
+  ruled_out: string | null;
+  beginner_pitfall: string | null;
+  edited_by: string | null;
+  edited_by_name: string;
+  change_note: string | null;
+  created_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  workshop_id: string;
+  actor_id: string | null;
+  actor_name: string;
+  actor_role: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PmSchedule {
+  id: string;
+  workshop_id: string;
+  machine_id: string;
+  machine_name?: string;
+  title: string;
+  interval_days: number;
+  next_due_at: string;
+  source_fault: string | null;
+  assigned_to: string | null;
+  status: "active" | "paused" | "completed";
+  last_completed_at: string | null;
+  created_at: string;
+}
+
+export interface TrainingCert {
+  id: string;
+  workshop_id: string;
+  user_id: string;
+  user_name: string;
+  machine_id: string;
+  machine_name: string | null;
+  repair_id: string | null;
+  score: number;
+  passed: boolean;
+  issued_at: string;
+  expires_at: string;
+  revoked: boolean;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  workshop_id: string;
+  event_type: string;
+  target_url: string;
+  http_status: number | null;
+  ok: boolean;
+  error_text: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface BillingRecord {
+  id: string;
+  workshop_id: string;
+  plan_tier: "starter" | "growth" | "oem";
+  amount_inr: number;
+  status: "created" | "paid" | "failed";
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  created_at: string;
+}
+
+export interface PlantLink {
+  id: string;
+  group_id: string;
+  workshop_id: string;
+  workshop_code: string;
+  workshop_name: string;
+  created_at: string;
+}
+
+export interface PlantGroup {
+  id: string;
+  name: string;
+  owner_workshop_id: string;
+  created_at: string;
+  plants?: PlantLink[];
 }
