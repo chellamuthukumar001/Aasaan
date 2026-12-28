@@ -561,6 +561,7 @@ export async function createRepair(params: {
   beginnerPitfall?: string | null;
   soundAudioPath?: string | null;
   soundAudioMime?: string | null;
+  mediaItems?: RepairRecord["media_items"];
 }): Promise<RepairRecord> {
   const recordCode = makeRecordCode();
 
@@ -592,6 +593,7 @@ export async function createRepair(params: {
       beginner_pitfall: params.beginnerPitfall ?? null,
       sound_audio_path: params.soundAudioPath ?? null,
       sound_audio_mime: params.soundAudioMime ?? null,
+      media_items: params.mediaItems ?? [],
     };
     let { data, error } = await sb
       .from("repairs")
@@ -644,6 +646,7 @@ export async function createRepair(params: {
     beginner_pitfall: params.beginnerPitfall ?? null,
     sound_audio_path: params.soundAudioPath ?? null,
     sound_audio_mime: params.soundAudioMime ?? null,
+    media_items: params.mediaItems ?? [],
   };
   db.repairs.unshift(created);
   writeLocalDb(db);

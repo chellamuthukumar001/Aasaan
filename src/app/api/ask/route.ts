@@ -203,6 +203,7 @@ export async function POST(req: Request) {
             transcript: "",
             audio_url: null,
             sound_audio_url: null,
+            media_urls: [],
           },
           translated: null,
           translation_failed: false,
@@ -382,6 +383,11 @@ export async function POST(req: Request) {
           sound_audio_url: repair.sound_audio_path
             ? `/api/repairs/${repair.id}/sound`
             : null,
+          media_urls: (repair.media_items || []).map((it, idx) => ({
+            url: `/api/repairs/${repair.id}/media/${idx}`,
+            kind: it.kind,
+            caption: it.caption || null,
+          })),
         },
         translated: cached
           ? {

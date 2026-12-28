@@ -265,6 +265,7 @@ function RecordPageInner() {
           beginner_pitfall: fields.beginner_pitfall?.trim() || null,
           sound_audio_path: fields.sound_audio_path || null,
           sound_audio_mime: fields.sound_audio_mime || null,
+          media_items: fields.media_items || [],
         }),
       });
       const data = await res.json();

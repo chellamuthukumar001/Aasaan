@@ -5,10 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   BarChart3,
+  BookOpen,
+  Building2,
+  CalendarClock,
   CheckSquare,
   CloudOff,
   FileScan,
+  FileText,
   FlaskConical,
   Globe,
   GraduationCap,
@@ -18,7 +23,9 @@ import {
   Mic,
   Package,
   QrCode,
+  Settings,
   ShieldCheck,
+  Users,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -197,6 +204,74 @@ export function AppShell({
       icon: FlaskConical,
       match: (p: string) => p.startsWith("/beta"),
     },
+    ...(user?.role !== "worker"
+      ? [
+          {
+            href: "/pm",
+            label: "PM Reminders",
+            icon: CalendarClock,
+            match: (p: string) => p.startsWith("/pm"),
+          },
+          {
+            href: "/report",
+            label: "ISO Report / PDF",
+            icon: FileText,
+            match: (p: string) => p.startsWith("/report"),
+          },
+          {
+            href: "/certs",
+            label: "Certificates",
+            icon: Award,
+            match: (p: string) => p.startsWith("/certs"),
+          },
+          {
+            href: "/packs",
+            label: "Starter Packs",
+            icon: BookOpen,
+            match: (p: string) => p.startsWith("/packs"),
+          },
+          {
+            href: "/changes",
+            label: "Changes & Review",
+            icon: FileScan,
+            match: (p: string) => p.startsWith("/changes"),
+          },
+          {
+            href: "/retire",
+            label: "Retirement Mode",
+            icon: Mic,
+            match: (p: string) => p.startsWith("/retire"),
+          },
+        ]
+      : []),
+    ...(user?.role === "owner"
+      ? [
+          {
+            href: "/admin",
+            label: "Staff Admin",
+            icon: Users,
+            match: (p: string) => p.startsWith("/admin"),
+          },
+          {
+            href: "/audit",
+            label: "Audit Log",
+            icon: ShieldCheck,
+            match: (p: string) => p.startsWith("/audit"),
+          },
+          {
+            href: "/fleet",
+            label: "Multi-Plant Fleet",
+            icon: Building2,
+            match: (p: string) => p.startsWith("/fleet"),
+          },
+          {
+            href: "/settings",
+            label: "Settings & Billing",
+            icon: Settings,
+            match: (p: string) => p.startsWith("/settings"),
+          },
+        ]
+      : []),
   ];
 
   return (

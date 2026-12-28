@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { getLangConfig, type LangCode } from "@/lib/languages";
 import { BetaFeedbackBar } from "./BetaFeedbackBar";
+import { HandsFreeControls } from "./HandsFreeControls";
 
 export interface AskMatchCardData {
   repair_id: string;
@@ -48,6 +49,7 @@ export interface AskMatchCardData {
     transcript: string;
     audio_url: string | null;
     sound_audio_url?: string | null;
+    media_urls?: Array<{ url: string; kind: "photo" | "video"; caption?: string | null }>;
   };
   translated: {
     symptom: string | null;
@@ -264,6 +266,11 @@ export function RepairAnswerCard({
           </div>
         )}
 
+        <HandsFreeControls
+          lang={lang}
+          textToRead={[cfg.ui.isolatePower, displayFix || displaySymptom].filter(Boolean).join(". ")}
+        />
+
         {/* Structured fix content */}
         <div className="space-y-2.5 text-sm">
           {displaySymptom && (
@@ -339,6 +346,29 @@ export function RepairAnswerCard({
         </div>
 
         {/* Sound fingerprint: playback ONLY (no AI diagnosis from sound) */}
+        {match.original.media_urls && match.original.media_urls.length > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            {match.original.media_urls.map((m) =>
+              m.kind === "video" ? (
+                <video
+                  key={m.url}
+                  src={m.url}
+                  controls
+                  className="max-h-48 w-full rounded-xl border border-slate-200 bg-black"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={m.url}
+                  src={m.url}
+                  alt={m.caption || "Repair photo"}
+                  className="max-h-48 w-full rounded-xl border border-slate-200 object-cover"
+                />
+              )
+            )}
+          </div>
+        )}
+
         {match.original.sound_audio_url && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold text-[#1B1C4B]">

@@ -89,6 +89,10 @@ export async function POST(req: Request) {
       );
     }
 
+    const mediaItems = (parsed.data.media_items || []).filter((it) =>
+      it.path.startsWith(`workshops/${session.workshopId}/`)
+    );
+
     // Retirement mode & explicit draft requests ALWAYS enter as pending for review.
     const initialStatus = parsed.data.force_pending
       ? "pending"
@@ -117,6 +121,7 @@ export async function POST(req: Request) {
       beginnerPitfall: parsed.data.beginner_pitfall || null,
       soundAudioPath,
       soundAudioMime: parsed.data.sound_audio_mime || null,
+      mediaItems,
     });
 
     if (parsed.data.resolve_fault_id) {

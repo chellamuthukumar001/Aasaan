@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CheckCircle2, Loader2, Volume2 } from "lucide-react";
 import { getLangConfig, type LangCode } from "@/lib/languages";
-import type { Machine } from "@/lib/types";
+import type { Machine, RepairMediaItem } from "@/lib/types";
+import { RepairMediaPicker } from "./RepairMediaPicker";
 import { VoiceRecorder, type RecordedClip } from "./VoiceRecorder";
 
 export interface DraftRepairFields {
@@ -22,6 +23,7 @@ export interface DraftRepairFields {
   beginner_pitfall?: string;
   sound_audio_path?: string | null;
   sound_audio_mime?: string | null;
+  media_items?: RepairMediaItem[];
 }
 
 interface RepairExtractFormProps {
@@ -317,6 +319,11 @@ export function RepairExtractForm({
           />
         )}
       </div>
+
+      <RepairMediaPicker
+        items={fields.media_items || []}
+        onChange={(next) => setFields((prev) => ({ ...prev, media_items: next }))}
+      />
 
       <div className="flex gap-2.5 pt-1">
         <button

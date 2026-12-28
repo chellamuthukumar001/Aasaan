@@ -244,3 +244,50 @@ export function mergeSparePartsInventory(
     return (b.used_count || 0) - (a.used_count || 0);
   });
 }
+
+/**
+ * #7 ROI & MTTR Calculator: compares current repair times against workshop baseline.
+ */
+export function computeRoiMetrics(
+  repairs: RepairRecord[],
+  ratePerHour: number,
+  baselineMttrMinutes = 90
+): {
+  repairCount: number;
+  currentMttrMinutes: number;
+  baselineMttrMinutes: number;
+  minutesSavedPerRepair: number;
+  totalMinutesSaved: number;
+  estimatedSavingsInr: number;
+  approvedCoveragePct: number;
+} {
+  const approved = repairs.filter((r) => r.status === "approved");
+  const timed = approved.filter(
+    (r) => typeof r.downtime_minutes === "number" && r.downtime_minutes >= 0
+  );
+  const currentMttrMinutes =
+    timed.length > 0
+      ? Math.round(
+          timed.reduce((s, r) => s + (r.downtime_minutes || 0), 0) / timed.length
+        )
+      : 0;
+  const safeBaseline = Math.max(5, baselineMttrMinutes);
+  const minutesSavedPerRepair =
+    timed.length > 0 ? Math.max(0, safeBaseline - currentMttrMinutes) : 0;
+  const totalMinutesSaved = minutesSavedPerRepair * timed.length;
+  const estimatedSavingsInr = Math.round(
+    (totalMinutesSaved / 60) * Math.max(0, ratePerHour)
+  );
+  const approvedCoveragePct =
+    repairs.length > 0 ? Math.round((approved.length / repairs.length) * 100) : 0;
+
+  return {
+    repairCount: approved.length,
+    currentMttrMinutes,
+    baselineMttrMinutes: safeBaseline,
+    minutesSavedPerRepair,
+    totalMinutesSaved,
+    estimatedSavingsInr,
+    approvedCoveragePct,
+  };
+}

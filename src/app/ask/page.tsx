@@ -7,12 +7,14 @@ import {
   CheckCircle2,
   Loader2,
   PhoneCall,
+  QrCode,
   RefreshCw,
   Search,
   Send,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ConsentGate } from "@/components/ConsentGate";
+import { QrScannerModal } from "@/components/QrScannerModal";
 import {
   RepairAnswerCard,
   type AskMatchCardData,
@@ -64,6 +66,7 @@ function AskPageInner() {
   const [calling, setCalling] = useState(false);
   const [callStatus, setCallStatus] = useState<string | null>(null);
   const [showCallForm, setShowCallForm] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -246,20 +249,46 @@ function AskPageInner() {
           <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
             Machine
           </label>
-          <select
-            value={machineId}
-            onChange={(e) => {
-              setMachineId(e.target.value);
-              setResult(null);
+          <div className="flex gap-2">
+            <select
+              value={machineId}
+              onChange={(e) => {
+                setMachineId(e.target.value);
+                setResult(null);
+              }}
+              className="min-h-[48px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
+            >
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.qr_id})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              aria-label="Scan machine QR"
+              className="inline-flex min-h-[48px] shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#141845]"
+            >
+              <QrCode className="h-4 w-4 text-[#f5820d]" />
+              Scan
+            </button>
+          </div>
+          <QrScannerModal
+            open={qrOpen}
+            onClose={() => setQrOpen(false)}
+            onScan={(code) => {
+              const hit = machines.find(
+                (m) => m.qr_id.toUpperCase() === code.toUpperCase()
+              );
+              if (hit) {
+                setMachineId(hit.id);
+                setQrWarning(null);
+              } else {
+                setQrWarning(`QR "${code}" not found in your workshop.`);
+              }
             }}
-            className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
-          >
-            {machines.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.qr_id})
-              </option>
-            ))}
-          </select>
+          />
           <div className="mt-2 flex gap-2">
             <button
               type="button"

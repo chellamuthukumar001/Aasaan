@@ -1,0 +1,25 @@
+name: Aasaan CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx eslint src scripts
+      - run: npx tsc --noEmit
+      - run: node --import tsx scripts/safety-permissions.test.ts
+      - run: node --import tsx scripts/v4-features.test.ts
+      - run: npm run build
+        env:
+          SESSION_SECRET: ci-only-session-secret-not-for-prod-123456
