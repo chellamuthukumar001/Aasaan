@@ -15,6 +15,9 @@ export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("brand");
   const [settings, setSettings] = useState<WorkshopSettings | null>(null);
   const [digestPreview, setDigestPreview] = useState<string>("");
+  const [watiPhone, setWatiPhone] = useState<string>("");
+  const [watiText, setWatiText] = useState<string>("Hi from Aasaan via Wati API!");
+  const [watiSandbox, setWatiSandbox] = useState<boolean>(true);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
   const [billing, setBilling] = useState<{
     plans: PlanDefinition[];
@@ -85,6 +88,29 @@ export default function SettingsPage() {
     const res = await fetch("/api/digest", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const d = await res.json();
     setMsg(res.ok ? `Digest sent via ${d.channel}!` : d.error || "Could not send digest.");
+  };
+
+  const sendWatiTest = async () => {
+    if (!watiPhone.trim()) {
+      setMsg("Enter your WhatsApp phone number (with country code, e.g. 919876543210).");
+      return;
+    }
+    setMsg(null);
+    const res = await fetch("/api/whatsapp/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone: watiPhone.trim(),
+        text: watiText.trim() || "Hi from Aasaan via Wati API!",
+        sandbox: watiSandbox,
+      }),
+    });
+    const d = await res.json();
+    setMsg(
+      res.ok
+        ? `Sent via Wati to ${d.target} (HTTP ${d.status})!`
+        : d.error || "Could not send via Wati."
+    );
   };
 
   const startCheckout = async (tier: string) => {
@@ -225,6 +251,44 @@ export default function SettingsPage() {
                       >
                         Share via WhatsApp
                       </a>
+                    </div>
+
+                    <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                      <div className="text-xs font-black uppercase tracking-wide text-emerald-900">
+                        Wati WhatsApp API — Quick Test
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="tel"
+                          value={watiPhone}
+                          onChange={(e) => setWatiPhone(e.target.value)}
+                          placeholder="919876543210 (your WhatsApp number)"
+                          className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                        />
+                        <label className="flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={watiSandbox}
+                            onChange={(e) => setWatiSandbox(e.target.checked)}
+                            className="h-4 w-4 accent-emerald-700"
+                          />
+                          Use Wati sandbox prefix (<code>sandbox:</code>)
+                        </label>
+                      </div>
+                      <input
+                        type="text"
+                        value={watiText}
+                        onChange={(e) => setWatiText(e.target.value)}
+                        placeholder="Message text"
+                        className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendWatiTest}
+                        className="min-h-[42px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white"
+                      >
+                        Send via Wati API
+                      </button>
                     </div>
                   </div>
                 )}

@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { getWorkshopSettings } from "@/lib/db";
 import { buildWeeklyDigest } from "@/lib/digest";
 import { env } from "@/lib/env";
+import { sendWatiTextMessage } from "@/lib/wati";
 
 export async function GET() {
   try {
@@ -14,7 +15,9 @@ export async function GET() {
       digest,
       recipient: settings.digest_recipient || null,
       emailConfigured: Boolean(env.resendApiKey()),
-      whatsappConfigured: env.isWhatsappConfigured(),
+      watiConfigured: env.isWatiConfigured(),
+      watiSandboxMode: env.watiSandboxMode(),
+      whatsappConfigured: env.isWatiConfigured() || env.isWhatsappConfigured(),
     });
   } catch (err) {
     return handleApiError(err);
@@ -84,12 +87,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ sent: true, channel: "email", digest });
     }
 
-    // WhatsApp Cloud API delivery when configured
+    // Prefer Wati ext v3 API when configured!
+    if (env.isWatiConfigured()) {
+      const sent = await sendWatiTextMessage({
+        target: recipient,
+        text: digest.textSummary,
+      });
+      if (!sent.ok) {
+        return NextResponse.json(
+          { error: sent.error || `Wati send failed (${sent.status}).`, digest },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({
+        sent: true,
+        channel: "wati",
+        target: sent.target,
+        digest,
+      });
+    }
+
+    // Fallback: Meta WhatsApp Cloud API delivery when configured
     if (!env.isWhatsappConfigured()) {
       return NextResponse.json(
         {
           error:
-            "WhatsApp Cloud API is not configured (set WHATSAPP_ACCESS_TOKEN & WHATSAPP_PHONE_NUMBER_ID). Use the Share via WhatsApp button to send manually.",
+            "Neither WATI_API_KEY nor Meta WhatsApp Cloud API is configured. Use the Share via WhatsApp button to send manually.",
           digest,
         },
         { status: 503 }

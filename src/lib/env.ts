@@ -35,7 +35,7 @@ export const env = {
 
   appUrl: () => process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "") || "",
 
-  // #2 WhatsApp Business Cloud API (optional)
+  // #2 WhatsApp Business Cloud API / Wati (optional)
   whatsappToken: () => process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "",
   whatsappPhoneNumberId: () => process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "",
   whatsappVerifyToken: () => process.env.WHATSAPP_VERIFY_TOKEN?.trim() || "",
@@ -45,6 +45,19 @@ export const env = {
       process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
         process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
     ),
+
+  watiApiKey: () => process.env.WATI_API_KEY?.trim() || "",
+  watiBaseUrl: () =>
+    (process.env.WATI_BASE_URL?.trim() || "https://live-mt-server.wati.io/api/ext/v3").replace(
+      /\/$/,
+      ""
+    ),
+  watiSandboxMode: () =>
+    process.env.WATI_SANDBOX_MODE?.trim().toLowerCase() === "true",
+  watiWebhookSecret: () => process.env.WATI_WEBHOOK_SECRET?.trim() || "",
+  watiDefaultWorkshopCode: () =>
+    process.env.WATI_DEFAULT_WORKSHOP_CODE?.trim().toUpperCase() || "SHK01",
+  isWatiConfigured: () => Boolean(process.env.WATI_API_KEY?.trim()),
 
   // #3 Digest & Cron (optional)
   cronSecret: () => process.env.CRON_SECRET?.trim() || "",

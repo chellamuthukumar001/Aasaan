@@ -6,6 +6,7 @@ import { getUiStrings23 } from "../src/lib/i18n-ui";
 import { KNOWLEDGE_PACKS } from "../src/lib/knowledge-packs";
 import { ALL_LANG_CODES } from "../src/lib/languages";
 import { checkRateLimit, clearRateLimit } from "../src/lib/rate-limit";
+import { formatWatiTarget } from "../src/lib/wati";
 import {
   CreatePmScheduleSchema,
   CreateStaffUserSchema,
@@ -67,6 +68,11 @@ function main() {
   assert.equal(IssueCertSchema.safeParse({ user_id: "u1", machine_id: "m1", score: 82 }).success, true);
   assert.equal(UpdateFaultSlaSchema.safeParse({ severity: "high", sla_hours: 4 }).success, true);
   assert.equal(EditRepairSchema.safeParse({ fix: "Tighten relay terminal", change_note: "Updated torque" }).success, true);
+
+  // 8. Wati target formatting (sandbox & production)
+  assert.equal(formatWatiTarget("+91 98765 43210", true), "sandbox:919876543210");
+  assert.equal(formatWatiTarget("sandbox:+91-9876543210", false), "sandbox:919876543210");
+  assert.equal(formatWatiTarget("+91 98765 43210", false), "919876543210");
 
   console.log("✅ All v4 product feature tests passed!");
 }
