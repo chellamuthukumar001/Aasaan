@@ -3,6 +3,7 @@ import {
   computeDowntimeCosts,
   computeExpertGaps,
   computeRepeatFaultAlerts,
+  computeRoiMetrics,
 } from "@/lib/analytics";
 import { handleApiError } from "@/lib/api-utils";
 import { requireSession } from "@/lib/auth";
@@ -28,6 +29,11 @@ export async function GET() {
       repairs,
       Number(settings.downtime_rate_per_hour)
     );
+    const roi = computeRoiMetrics(
+      repairs,
+      Number(settings.downtime_rate_per_hour),
+      Number(settings.baseline_mttr_minutes || 95)
+    );
 
     const singleExpertCount = expertGaps.filter(
       (g) => g.risk_level === "critical"
@@ -42,6 +48,7 @@ export async function GET() {
         totalDowntimeCost: downtime.totalCost,
         currencySymbol: settings.currency_symbol || "₹",
       },
+      roi,
       repeatFaults,
       expertGaps,
       downtimeCosts: downtime.items,

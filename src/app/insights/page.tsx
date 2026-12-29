@@ -36,6 +36,15 @@ interface InsightsPayload {
   repeatFaults: RepeatFaultAlert[];
   expertGaps: ExpertGapItem[];
   downtimeCosts: DowntimeCostItem[];
+  roi?: {
+    repairCount: number;
+    currentMttrMinutes: number;
+    baselineMttrMinutes: number;
+    minutesSavedPerRepair: number;
+    totalMinutesSaved: number;
+    estimatedSavingsInr: number;
+    approvedCoveragePct: number;
+  };
 }
 
 export default function InsightsPage() {
@@ -156,6 +165,47 @@ export default function InsightsPage() {
           {notice && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900">
               {notice}
+            </div>
+          )}
+
+          {/* #7 ROI & MTTR Summary Card */}
+          {data.roi && (
+            <div className="card-elevated rounded-2xl p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wide text-[#141845]">
+                  ROI &amp; MTTR Impact
+                </span>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-200">
+                  {data.roi.approvedCoveragePct}% Approved Coverage
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-slate-50 p-2.5">
+                  <div className="text-lg font-black text-[#141845]">
+                    {data.roi.currentMttrMinutes}m
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-500">
+                    Current MTTR
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-2.5">
+                  <div className="text-lg font-black text-slate-500">
+                    {data.roi.baselineMttrMinutes}m
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-500">
+                    Baseline MTTR
+                  </div>
+                </div>
+                <div className="rounded-xl bg-emerald-50 p-2.5">
+                  <div className="text-lg font-black text-emerald-700">
+                    {sym}
+                    {data.roi.estimatedSavingsInr.toLocaleString("en-IN")}
+                  </div>
+                  <div className="text-[10px] font-bold text-emerald-800">
+                    Est. Saved
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

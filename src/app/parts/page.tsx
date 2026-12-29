@@ -39,6 +39,25 @@ export default function PartsPage() {
   const [newQty, setNewQty] = useState("2");
   const [newCost, setNewCost] = useState("");
   const [newNotes, setNewNotes] = useState("");
+  const [reorderBusy, setReorderBusy] = useState(false);
+
+  const handleReorderWhatsApp = async () => {
+    setReorderBusy(true);
+    try {
+      const r = await fetch("/api/parts/reorder");
+      if (!r.ok) return;
+      const d = (await r.json()) as { whatsappShareUrl?: string; lowStock?: unknown[] };
+      if (!d.lowStock || d.lowStock.length === 0) {
+        alert("All spare parts are sufficiently stocked!");
+        return;
+      }
+      if (d.whatsappShareUrl) {
+        window.open(d.whatsappShareUrl, "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      setReorderBusy(false);
+    }
+  };
 
   const reload = async () => {
     const r = await fetch("/api/parts");
@@ -207,6 +226,22 @@ export default function PartsPage() {
               </button>
             )}
           </div>
+
+          {canEdit && (data.stats.outOfStock > 0 || data.stats.lowStock > 0) && (
+            <button
+              type="button"
+              disabled={reorderBusy}
+              onClick={handleReorderWhatsApp}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-extrabold text-emerald-900 disabled:opacity-60"
+            >
+              {reorderBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Package className="h-4 w-4" />
+              )}
+              Order {data.stats.outOfStock + data.stats.lowStock} Low / Out-of-Stock Parts on WhatsApp
+            </button>
+          )}
 
           {/* Filter pills */}
           <div className="flex gap-2">

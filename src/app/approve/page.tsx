@@ -17,7 +17,12 @@ import { AppShell } from "@/components/AppShell";
 import { useSessionLang } from "@/components/useSessionLang";
 import { VideoLoader } from "@/components/VideoSplash";
 import { getLangConfig } from "@/lib/languages";
-import type { MatchRejection, OpenFault, RepairRecord } from "@/lib/types";
+import type {
+  MatchRejection,
+  OpenFault,
+  RepairRecord,
+  RepairVersionRecord,
+} from "@/lib/types";
 
 type TabKey = "pending" | "approved" | "rejected" | "faults" | "rejections";
 
@@ -51,6 +56,51 @@ function ApprovePageInner() {
   });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editFix, setEditFix] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [versionsByRepair, setVersionsByRepair] = useState<
+    Record<string, RepairVersionRecord[]>
+  >({});
+
+  const openEditAndVersions = async (r: RepairRecord) => {
+    if (editId === r.id) {
+      setEditId(null);
+      return;
+    }
+    setEditId(r.id);
+    setEditFix(r.fix || "");
+    setEditNote("");
+    const res = await fetch(`/api/repairs/${r.id}/versions`);
+    if (res.ok) {
+      const d = await res.json();
+      setVersionsByRepair((prev) => ({ ...prev, [r.id]: d.versions || [] }));
+    }
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    setBusyId(id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/repairs/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fix: editFix.trim() || null,
+          change_note: editNote.trim() || "Updated in Approval Queue",
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) setNotice(d.error || "Could not update repair.");
+      else {
+        setEditId(null);
+        setNotice(`Saved v${d.repair?.version || 2} (previous version archived).`);
+        await loadData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     const [rRes, fRes, rejRes] = await Promise.all([
@@ -555,6 +605,82 @@ function ApprovePageInner() {
                         controls
                         className="w-full"
                       />
+                    </div>
+                  )}
+
+                  {r.media_items && r.media_items.length > 0 && (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {r.media_items.map((m, idx) =>
+                        m.kind === "video" ? (
+                          <video
+                            key={m.path}
+                            src={`/api/repairs/${r.id}/media/${idx}`}
+                            controls
+                            className="h-24 w-full rounded-lg border border-slate-200 bg-black object-cover"
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={m.path}
+                            src={`/api/repairs/${r.id}/media/${idx}`}
+                            alt={m.caption || `Repair photo ${idx + 1}`}
+                            className="h-24 w-full rounded-lg border border-slate-200 object-cover"
+                          />
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  {(user.role === "owner" || user.role === "technician") && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditAndVersions(r)}
+                        className="text-[11px] font-bold text-[#141845] underline"
+                      >
+                        {editId === r.id
+                          ? "Hide Edit & History"
+                          : `Edit Fix / History (v${r.version || 1})`}
+                      </button>
+                      {editId === r.id && (
+                        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                          <textarea
+                            rows={2}
+                            value={editFix}
+                            onChange={(e) => setEditFix(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={editNote}
+                            onChange={(e) => setEditNote(e.target.value)}
+                            placeholder="Change note (optional)"
+                            className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === r.id}
+                            onClick={() => handleSaveEdit(r.id)}
+                            className="min-h-[38px] w-full rounded-lg bg-[#141845] text-xs font-bold text-white disabled:opacity-60"
+                          >
+                            Save New Version
+                          </button>
+                          {(versionsByRepair[r.id] || []).length > 0 && (
+                            <div className="space-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+                              <div className="font-bold text-[#141845]">
+                                Previous Versions
+                              </div>
+                              {(versionsByRepair[r.id] || []).map((v) => (
+                                <div key={v.id} className="rounded bg-white p-1.5 ring-1 ring-slate-200">
+                                  <b>v{v.version}</b> by {v.edited_by_name}
+                                  {v.change_note ? ` — ${v.change_note}` : ""}
+                                  <div className="truncate text-slate-500">{v.fix}</div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 

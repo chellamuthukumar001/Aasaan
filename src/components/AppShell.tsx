@@ -18,6 +18,7 @@ import {
   Globe,
   GraduationCap,
   Home,
+  LayoutGrid,
   LogOut,
   MessageSquareText,
   Mic,
@@ -28,6 +29,7 @@ import {
   Users,
   Wifi,
   WifiOff,
+  X,
 } from "lucide-react";
 import {
   getLangConfig,
@@ -76,6 +78,7 @@ export function AppShell({
     getServerNetSnapshot
   );
   const [offlineCount, setOfflineCount] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     const syncQueue = () => {
@@ -540,6 +543,60 @@ export function AppShell({
         </main>
       </div>
 
+      {/* Mobile "More / Ops" bottom sheet exposing all desktop tools on phones */}
+      {user && moreOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            className="max-h-[75vh] w-full overflow-y-auto rounded-t-3xl border-t border-[#141845]/10 bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-sm font-black text-[#141845]">
+                All Workshop Tools
+              </div>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMoreOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[...sidebarPrimary, ...sidebarTools]
+                .filter((it) => it.href !== "/beta" || user.isBetaTester)
+                .map((it) => {
+                  const Icon = it.icon;
+                  const active = it.match(pathname);
+                  return (
+                    <Link
+                      key={it.href}
+                      href={it.href}
+                      onClick={() => setMoreOpen(false)}
+                      className={`flex min-h-[46px] items-center gap-2.5 rounded-xl border px-3 text-xs font-bold ${
+                        active
+                          ? "border-[#141845] bg-[#141845] text-white"
+                          : "border-slate-200 bg-slate-50 text-[#141845]"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-[#f5820d]" : "text-slate-600"
+                        }`}
+                      />
+                      <span className="truncate">{it.label}</span>
+                    </Link>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Persistent Mobile Floating Bottom Navigation Bar (<lg) */}
       {user && (
         <nav
@@ -547,14 +604,14 @@ export function AppShell({
           className="no-print fixed bottom-0 left-1/2 z-40 w-full max-w-xl -translate-x-1/2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
         >
           <div className="flex items-center justify-around rounded-2xl border border-[#141845]/12 bg-white/92 px-1.5 py-1.5 shadow-[0_12px_36px_-10px_rgba(16,19,42,0.28)] backdrop-blur-xl">
-            {mobileNavItems.map((item) => {
+            {mobileNavItems.slice(0, 4).map((item) => {
               const Icon = item.icon;
               const active = item.match(pathname);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex min-w-[58px] flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition active:scale-95 ${
+                  className={`flex min-w-[54px] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 transition active:scale-95 ${
                     active
                       ? "bg-[#141845] text-white shadow-sm"
                       : "text-slate-500 hover:bg-slate-100 hover:text-[#141845]"
@@ -569,6 +626,20 @@ export function AppShell({
                 </Link>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className={`flex min-w-[54px] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 transition active:scale-95 ${
+                moreOpen
+                  ? "bg-[#141845] text-white shadow-sm"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-[#141845]"
+              }`}
+            >
+              <LayoutGrid className="h-5 w-5" />
+              <span className="text-[10px] font-extrabold tracking-tight">
+                More
+              </span>
+            </button>
           </div>
         </nav>
       )}

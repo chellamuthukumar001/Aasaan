@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Keyboard, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
+import { buildMediaRecorderOptions } from "@/lib/audio-compress";
 import { getLangConfig, type LangCode } from "@/lib/languages";
 import {
   clearClipOffline,
@@ -170,11 +171,14 @@ export function VoiceRecorder({
       const preferredMime = pickBestMimeType();
       let recorder: MediaRecorder;
       try {
+        recorder = new MediaRecorder(
+          stream,
+          buildMediaRecorderOptions(preferredMime || undefined)
+        );
+      } catch {
         recorder = preferredMime
           ? new MediaRecorder(stream, { mimeType: preferredMime })
           : new MediaRecorder(stream);
-      } catch {
-        recorder = new MediaRecorder(stream);
       }
 
       chunksRef.current = [];
